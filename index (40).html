@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://sdk.minepi.com https://minepi.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.minepi.com https://minepi.com; frame-src https://*.minepi.com https://minepi.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PiSkill Syndicate - Prove skills. Lock Pi. Deal fairly.</title>
+<meta name="description" content="PiSkill Syndicate: Proof-of-Skill checks, escrowed Pi bounties, SHA-256 work proofs and a signed, tamper-evident trust ledger for Pi pioneers.">
+<meta name="theme-color" content="#09080b">
+<meta name="color-scheme" content="dark">
+<meta property="og:title" content="PiSkill Syndicate"><meta property="og:description" content="Prove skills. Lock Pi. Deal fairly.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M20 3l14 5v11c0 9-6 15-14 18C12 34 6 28 6 19V8z' fill='%2317130a' stroke='%23e8c562' stroke-width='2'/%3E%3Cpath d='M13 21l5 5 9-11' fill='none' stroke='%23e8c562' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<script src="https://sdk.minepi.com/pi-sdk.js"></script>
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;overflow-x:hidden;background:#09080b;color:#efe6d2;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{background:radial-gradient(circle at 80% -5%,#2a2110 0,#09080b 45%);background-attachment:fixed;padding-bottom:100px}
+header{position:sticky;top:0;z-index:5;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 14px;background:#09080bdd;backdrop-filter:blur(10px);border-bottom:1px solid #3a3322}
+.br{display:flex;gap:9px;align-items:center}.br svg{width:34px;height:34px;flex:none}
+.br b{display:block;font:700 18px Georgia,serif;color:#e8c562}
+.br small{color:#9a917c;font-size:11px;display:block}
+main,footer{max-width:560px;margin:0 auto;padding:12px 14px}
+.pn{display:none!important}.pn.on{display:block!important}
+@keyframes pf{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}.pn.on{animation:pf .22s ease}[hidden]{display:none!important}
+h2{font:700 21px Georgia,serif;margin:6px 0 4px;color:#f6edd8}
+h3{font:700 17px Georgia,serif;margin:6px 0 2px;color:#f6edd8}
+p{margin:4px 0 8px;color:#cfc6b0}
+.card{background:rgba(255,255,255,.045);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(217,178,76,.28);border-radius:12px;padding:12px;margin:10px 0;box-shadow:0 6px 22px #0007}
+.pass{border:1.5px solid #d9b24c;background:linear-gradient(135deg,rgba(217,178,76,.14),rgba(255,255,255,.03))}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}.sp{justify-content:space-between}
+.chip{font-size:12px;padding:2px 9px;border-radius:99px;border:1px solid #5a4d28;color:#e8c562;background:#1d1a12}
+.amt{font:700 20px Georgia,serif;color:#f0cf6a}
+small{color:#9a917c}
+button{font:inherit;font-weight:600;color:#ecdcae;background:rgba(255,255,255,.06);border:1px solid #5a4d28;border-radius:9px;padding:9px 13px;min-height:42px;cursor:pointer;touch-action:manipulation}
+button.gold{background:linear-gradient(180deg,#f0cf6a,#c9a03a);color:#17120a;border-color:#e8c562}
+button.on{background:#d9b24c;color:#17120a;border-color:#d9b24c}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #ffd86b;outline-offset:2px}
+input,select,textarea{width:100%;font:inherit;color:#efe6d2;background:#0e0d11;border:1px solid #3d3522;border-radius:8px;padding:10px;margin:4px 0}
+textarea{min-height:64px;resize:vertical}
+.seg{display:flex;gap:8px}.seg button{flex:1}
+.cats{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.cats button{min-height:36px;padding:6px 10px;font-size:13px}
+.tk{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
+.tk div{background:rgba(255,255,255,.045);border:1px solid rgba(217,178,76,.28);border-radius:10px;padding:8px;text-align:center}
+.tk b{display:block;font:700 19px Georgia,serif;color:#f0cf6a}.tk small{font-size:11px}
+#drawer{display:none}#drawer.open{display:block}
+.empty{text-align:center;color:#9a917c;padding:18px}
+#dbg{position:fixed;top:0;left:0;right:0;z-index:40;background:#7a1f1a;color:#fff;padding:8px 12px;font-size:12px;overflow-wrap:anywhere}
+.flow{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.flow span{font-size:11px;padding:2px 7px;border-radius:6px;border:1px solid #352f20;color:#7d745f}
+.flow span.cur{color:#17120a;background:#d9b24c;border-color:#d9b24c;font-weight:700}
+.cd{font:700 16px ui-monospace,Menlo,monospace;color:#f0cf6a}
+.hash{font:11px ui-monospace,Menlo,monospace;color:#9a917c;word-break:break-all}
+.q{border-top:1px solid #2c2618;padding-top:8px;margin-top:8px}
+.q label{display:flex;gap:8px;align-items:flex-start;padding:7px 0}.q input{width:auto;margin:3px 0 0}
+.log{border-left:2px solid #5a4d28;padding:2px 0 2px 10px;margin:8px 0;overflow-wrap:anywhere}
+.ok{color:#6fc79a}.bad{color:#e07b72}
+.gauge{width:100%;max-width:280px;display:block;margin:0 auto}
+.gv{transition:stroke-dasharray 1.1s ease}
+footer{text-align:center;color:#9a917c;font-size:13px}
+footer a{color:#e8c562;margin:0 8px;text-decoration:underline;cursor:pointer;display:inline-block;padding:8px 2px}
+nav{position:fixed;left:0;right:0;bottom:0;height:calc(68px + env(safe-area-inset-bottom,0px));padding:8px 0 calc(12px + env(safe-area-inset-bottom,0px));z-index:6;display:flex;background:#0d0c10f2;border-top:1px solid #3a3322;padding-bottom:env(safe-area-inset-bottom,0)}
+nav button{flex:1;border:0;border-radius:0;background:none;min-height:58px;font-size:12px;color:#8d8570;padding:6px 2px}
+nav svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;margin:0 auto 2px}
+nav button.on{color:#ffd86b;background:linear-gradient(180deg,rgba(255,216,107,.16),transparent);box-shadow:inset 0 2px 0 #ffd86b;text-shadow:0 0 10px #ffd86b99}
+nav button.on svg{filter:drop-shadow(0 0 5px #ffd86b)}
+.mo{position:fixed;inset:0;z-index:20;background:#000c;display:flex;align-items:center;justify-content:center;padding:16px}.mo[hidden]{display:none}
+.mb{background:#16141a;border:1px solid #8d6f1f;border-radius:12px;max-width:520px;width:100%;max-height:82vh;overflow:auto;padding:16px}
+#toast{position:fixed;left:50%;bottom:94px;transform:translateX(-50%);z-index:30;max-width:90%;background:#e8c562;color:#17120a;font-weight:600;padding:10px 14px;border-radius:8px;display:none;text-align:center}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+header{flex-wrap:wrap}.hr{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.lg{display:flex;border:1px solid #5a4d28;border-radius:9px;overflow:hidden}.lg button{min-height:30px;padding:3px 8px;font-size:12px;border:0;border-radius:0;background:none}.lg button.on{background:#d9b24c;color:#17120a}
+.chip.live{border-color:#6fc79a;color:#6fc79a}
+.hash{direction:ltr;text-align:left}
+[dir=rtl] .log{border-left:0;border-right:2px solid #5a4d28;padding:2px 10px 2px 0}
+.log[role=button]{cursor:pointer}.log[role=button]:hover{background:rgba(255,255,255,.04)}
+#ban.badb{border-color:#e07b72}
+.ic{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;margin-inline-end:5px;flex:none}
+.cats button{display:inline-flex;align-items:center}
+@keyframes rg{from{stroke-dasharray:1 1000}}.gv{animation:rg 1.2s ease-out}
+#tour ol{margin:6px 0;padding-inline-start:20px;color:#cfc6b0}#tour textarea,.card textarea{width:100%}
+.bt{display:flex;flex-direction:column;gap:2px}.bt b,.bt small{display:block;line-height:1.25}
+.tk div{display:flex;flex-direction:column;align-items:center;gap:3px}.tk b,.tk small{display:block;line-height:1.25}
+button:disabled,select:disabled{opacity:.4;cursor:not-allowed;filter:saturate(.5)}
+main{padding-bottom:100px}
+.mb{display:flex;flex-direction:column;padding:0;overflow:hidden;background:#0f0d12;border:1px solid #b8922e;box-shadow:0 12px 40px #000c;max-height:88vh;max-height:88dvh}
+.mh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px 10px 16px;border-bottom:1px solid #3a3322;background:#14110a}
+.mh h2{margin:0;font-size:19px;color:#f0cf6a}
+.x{flex:none;width:44px;height:44px;min-height:44px;padding:0;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.06)}
+.x svg{width:20px;height:20px;stroke:#f0cf6a;fill:none;stroke-width:2.2;stroke-linecap:round}
+#mx{flex:1;overflow:auto;padding:12px 16px;-webkit-overflow-scrolling:touch}
+#mx p{color:#e6dcc4}
+.mb .card{background:#17141b;border:1px solid #5a4d28;box-shadow:none;margin:8px 0}
+.gh{margin:0 0 4px;color:#f0cf6a;text-transform:capitalize;letter-spacing:.02em}
+.mf{padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid #3a3322}.mf button{width:100%}
+.mo{overscroll-behavior:contain}#mx{overscroll-behavior:contain}
+.mo:not([hidden]){animation:fi .15s ease}.mo:not([hidden]) .mb{animation:mi .2s ease}
+@keyframes fi{from{opacity:0}}@keyframes mi{from{opacity:0;transform:translateY(12px) scale(.98)}}
+footer a:focus-visible{outline:2px solid #ffd86b;outline-offset:2px}
+
+/* Institutional palette */
+body{background:#0B0E14}
+header,#tele{background:#0B0E14}
+.card,.mb .card{background:#131822;border:1px solid rgba(212,175,55,.25);-webkit-backdrop-filter:none;backdrop-filter:none}
+#tele span{background:#131822;border-color:rgba(212,175,55,.25)}
+.amt,.tk b,.cd,.br b,h2,h3.gh{color:#F3C64F}
+button.gold{background:linear-gradient(180deg,#F3C64F,#d4af37);border-color:#F3C64F}
+nav{display:grid;grid-template-columns:repeat(4,1fr);align-items:center}
+/* Final polish */
+nav button{min-height:44px}
+.hr button[data-act="legal"]{font-size:11px;padding:4px 9px;min-height:0;line-height:1.2;white-space:nowrap;border-radius:8px}
+nav{background-color:#0b0d14 !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;z-index:9999}
+
+/* Institutional protocol layer */
+.amt,.tk b,.cd{font-family:ui-monospace,Menlo,Consolas,monospace}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+.card{border-width:1px;transition:border-color .2s,transform .2s}.card:hover{border-color:rgba(240,207,106,.6)}
+#tele{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;padding:10px 12px;background:#0b0d14;border-bottom:1px solid #2c2618;font:11px ui-monospace,Menlo,Consolas,monospace;-webkit-overflow-scrolling:touch}
+#tele span{display:flex;flex-direction:column;gap:2px;white-space:normal;overflow-wrap:anywhere;padding:6px 8px;border:1px solid #352f20;border-radius:6px;color:#9a917c;background:rgba(255,255,255,.03)}
+#tele b{color:#f0cf6a;font-weight:600}#tele .ok b{color:#6fc79a}#tele .bad b{color:#e07b72}
+#tele #t-badge{border-color:#d9b24c;color:#17120a;background:#d9b24c;font-weight:700}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.tools button{flex:1 1 auto}
+.spot{position:relative;z-index:15;outline:3px solid #ffd86b;outline-offset:3px;border-radius:10px;box-shadow:0 0 0 9999px rgba(0,0,0,.62)}
+#jm{position:fixed;left:12px;right:12px;top:70px;max-width:520px;margin:0 auto;z-index:9000;display:none;background:#0f0d12;border:1px solid #b8922e;border-radius:12px;padding:10px 12px;box-shadow:0 12px 40px #000c}
+#jm p{margin:0 0 6px;color:#efe6d2}
+#rc{position:fixed;left:50%;transform:translateX(-50%);bottom:150px;z-index:9000;display:none;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;max-width:94%;background:#0f0d12;border:1px solid #b8922e;border-radius:10px;padding:6px 10px;font-size:12px;color:#ecdcae}
+*,*::before,*::after{box-sizing:border-box}html,body{width:100%;max-width:100%;overflow-x:hidden;margin:0;padding:0}
+.mo.so{justify-content:flex-end;padding:0}.mo.so .mb{height:100vh;height:100dvh;max-height:100dvh;max-width:480px;border-radius:12px 0 0 12px;animation:so .22s ease}
+[dir=rtl] .mo.so{justify-content:flex-start}[dir=rtl] .mo.so .mb{border-radius:0 12px 12px 0}
+@keyframes so{from{transform:translateX(30px);opacity:0}}
+.mb svg text{font-family:system-ui,sans-serif}.mb svg .mono{font-family:ui-monospace,Menlo,monospace}
+
+/* Upgrade layer: nav safe-area, progress bars, badge overlay, jury panel */
+nav{height:calc(68px + env(safe-area-inset-bottom,0px))!important;padding:8px 0 calc(10px + env(safe-area-inset-bottom,0px))!important}
+.pg{height:8px;border-radius:99px;background:#241f14;overflow:hidden;margin:6px 0}
+.pg i{display:block;height:100%;background:linear-gradient(90deg,#b98a22,#F3C64F);border-radius:99px;transition:width .6s ease}
+.pgl{display:flex;justify-content:space-between;gap:8px;font:11px ui-monospace,Menlo,Consolas,monospace;color:#9a917c}
+#cel{position:fixed;inset:0;z-index:9500;display:none;align-items:center;justify-content:center;padding:20px;background:#000b}
+#cel.on{display:flex;animation:fi .2s ease}
+#cel .cb{max-width:340px;width:100%;text-align:center;background:#131822;border:1.5px solid #F3C64F;border-radius:14px;padding:20px;box-shadow:0 0 40px rgba(243,198,79,.35)}
+#cel svg{width:68px;height:68px;filter:drop-shadow(0 0 10px #F3C64F);animation:pop .5s ease}
+#cel h2{margin:6px 0 2px}
+@keyframes pop{from{transform:scale(.5);opacity:0}}
+.jr{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+#fpost{font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;min-height:150px;color:#cfc6b0}
+
+/* Layout contract: 16px surface padding, 44px touch targets, formulas and hashes stay LTR in RTL locales. */
+.card,.mb .card{padding:16px}.mh{padding:10px 16px}
+button,.x,.cats button,.lg button,.hr button[data-act="legal"]{min-height:44px}
+.hash,.fx,.mono{direction:ltr;unicode-bidi:isolate}
+.fx{font:600 14px ui-monospace,Menlo,Consolas,monospace;color:#f0cf6a;background:#0e0d11;border:1px solid #3d3522;border-radius:8px;padding:10px 12px;margin:6px 0;overflow-x:auto;text-align:left;white-space:nowrap}
+.mb .card>svg{padding-top:26px;overflow:visible}
+[dir=rtl] .card,[dir=rtl] .mb p,[dir=rtl] h2,[dir=rtl] h3,[dir=rtl] small{text-align:right}
+[dir=rtl] .hash,[dir=rtl] .fx{text-align:left}
+[dir=rtl] .gauge+p,[dir=rtl] .empty{text-align:center}
+@media(max-width:380px){.hr{gap:4px}.tools button{flex:1 1 100%}h2{font-size:19px}.lg button{padding:3px 6px}}
+
+/* v1.1 layer: Pi Browser banner, trust pill, profile bottom-sheet, touch targets */
+#pib{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:8px 14px;background:linear-gradient(90deg,#14110a,#2a2110);border-bottom:1px solid #5a4d28;color:#ecdcae;font-size:13px;text-align:center}
+#pib[hidden]{display:none}#pib span{flex:1 1 220px}#pib button{padding:4px 14px}
+#tp{border-color:#d9b24c;color:#F3C64F;background:#131822}#tp b{font-family:ui-monospace,Menlo,Consolas,monospace;margin-inline-start:4px}
+.bs{position:fixed;inset:0;z-index:10001;background:#000b;display:flex;align-items:flex-end;justify-content:center;overscroll-behavior:contain}.bs[hidden]{display:none}
+.bsb{width:100%;max-width:560px;max-height:88vh;max-height:88dvh;overflow:auto;background:#0f0d12;border:1px solid #b8922e;border-bottom:0;border-radius:18px 18px 0 0;padding:8px 16px calc(16px + env(safe-area-inset-bottom,0px));box-shadow:0 -12px 40px #000c;animation:bsu .24s ease;-webkit-overflow-scrolling:touch}
+.bsb .mh{padding:6px 0;background:none;border-bottom:1px solid #3a3322}
+.bsg{width:42px;height:4px;border-radius:4px;background:#5a4d28;margin:2px auto 4px}
+@keyframes bsu{from{transform:translateY(40px);opacity:0}}
+.bsb .card{margin:10px 0}.bsb .lg{display:inline-flex}.bsb [role=switch]{min-width:150px}
+.q label{min-height:44px;align-items:center}.q input{width:22px;height:22px;flex:none;margin:0}
+footer a{display:inline-flex;align-items:center;min-height:44px;padding:0 6px}
+.fl{display:inline-flex;align-items:center;min-height:44px;color:#e8c562;text-decoration:underline}
+#toast{z-index:10050}
+</style>
+</head>
+<body>
+<noscript><div style="padding:16px;background:#7a1f1a;color:#fff;text-align:center">PiSkill Syndicate needs JavaScript. Please enable it or open this page in Pi Browser.</div></noscript>
+<div id="dbg" role="alert" hidden></div>
+<header>
+  <div class="br">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#b98a22"/></linearGradient></defs><path d="M20 3l14 5v11c0 9-6 15-14 18C12 34 6 28 6 19V8z" fill="#17130a" stroke="url(#gg)" stroke-width="2"/><path d="M13 21l5 5 9-11" fill="none" stroke="url(#gg)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div class="bt">
+    <b>PiSkill Syndicate</b>
+    <small>Prove skills. Lock Pi. Deal fairly.</small>
+  </div>
+  </div>
+  <div class="hr"><span id="sdk" class="chip" role="status">Sandbox Demo</span><button data-act="legal" data-k="paper">Protocol &amp; Whitepaper</button><div class="lg" role="group" aria-label="Language"><button data-act="lang" data-l="en" class="on">EN</button><button data-act="lang" data-l="ar">AR</button><button data-act="lang" data-l="ku">KU</button></div><button id="tp" class="chip" data-act="profile" hidden aria-haspopup="dialog" aria-label="Open Pioneer profile">Trust <b id="tpv">0</b></button><button id="wb" class="gold" data-act="connect">Connect Pi Wallet</button></div>
+</header>
+<div id="pib" role="status" hidden><span>Viewing outside Pi Browser. Sandbox Demo mode is active; open in Pi Browser for live Test-Pi payments.</span><button data-act="pibx">Dismiss</button></div>
+<div id="tele" role="status"><span>API Latency <b id="t-lat">--</b></span><span>Ledger Block Height <b id="t-h">#3</b></span><span>Escrow Solvency <b id="t-sol">100% Backed (demo)</b></span><span>Cryptographic Integrity <b id="t-int">ECDSA + SHA-256 Verified</b></span><span id="t-sv" hidden>0</span><span id="t-badge" hidden style="grid-column:1/-1">Protocol Auditor</span></div>
+<main>
+<div id="ban" class="card pass" hidden></div>
+<div id="tour" class="card"><div class="row sp"><b>Reviewer tour: 90 seconds</b><button data-act="tourx">Hide</button></div><ol><li>Connect your wallet (Sandbox Demo works anywhere).</li><li>Skills tab: pass a 60-second check.</li><li>Bounties tab: accept a bounty to lock Pi.</li><li>Escrow tab: paste your work and submit its SHA-256 proof.</li><li>Trust tab: verify the signed chain, then run the tamper test.</li></ol></div>
+<section id="p-hub" class="pn on">
+  <div class="tools"><button data-act="metrics">Protocol Metrics</button><button data-act="arch">Protocol Architecture</button><button data-act="judge" class="gold">Start Judge Mode</button></div>
+  <h2>Live Economy</h2>
+  <div class="tk"><div>
+<b id="k1">3</b>
+<small>Pi locked now</small>
+</div><div>
+<b id="k2">6</b>
+<small>Active bounties</small>
+</div><div>
+<b id="k3">0</b>
+<small>Completed contracts</small>
+</div></div>
+  <small>Live figures from the contracts on this device. Sandbox mode uses test Pi.</small>
+  <div class="seg" style="margin-top:8px"><button data-act="mode" data-m="all" class="on">All</button><button data-act="mode" data-m="global">Global commerce</button><button data-act="mode" data-m="local">Local commerce</button></div>
+  <input id="search" type="search" maxlength="60" placeholder="Search bounties" aria-label="Search bounties">
+  <div class="cats">
+    <button data-act="cat" data-c="All" class="on">All</button>
+    <button data-act="cat" data-c="AI/DataLab Tasks">AI/DataLab Tasks</button>
+    <button data-act="cat" data-c="Translation">Translation</button>
+    <button data-act="cat" data-c="Web/Code">Web/Code</button>
+    <button data-act="cat" data-c="Design">Design</button>
+    <button data-act="cat" data-c="Local Services">Local Services</button>
+  </div>
+  <button id="dbtn" class="gold" data-act="drawer" style="width:100%">+ Post a Bounty</button>
+  <div id="drawer" class="card">
+    <input id="nt" placeholder="What needs doing? (4-80 characters)" maxlength="80">
+    <div class="row"><select id="nc"><option>AI/DataLab Tasks</option><option>Translation</option><option>Web/Code</option><option>Design</option><option>Local Services</option></select>
+    <select id="ns"><option value="global">Global</option><option value="local">Local</option></select></div>
+    <input id="nr" type="number" min="0.5" max="1000" step="0.5" placeholder="Reward in Pi (0.5 to 1000)">
+    <select id="npm" aria-label="Payment mode"><option value="single">Single payment</option><option value="split">Split escrow: 50% deposit + 50% final</option></select>
+    <div id="fp" class="hash"></div>
+    <textarea id="nd" placeholder="Describe the deliverable (8-240 characters)" maxlength="240"></textarea>
+    <button class="gold" data-act="post">Post Bounty (0.1 Pi fee)</button>
+  </div>
+  <div id="list"><article class="card"><div class="row"><span class="chip">AI/DataLab Tasks</span><span class="chip">Global</span><span class="chip">OPEN</span></div><h3>Rate 200 chatbot answers for factual accuracy</h3><p>Score each reply 1-5 with the supplied rubric and flag any invented sources.</p><div class="row sp"><span class="amt">8 Pi</span><small>by @DataLabPi</small></div><div class="row"><button class="gold" data-act="accept" data-id="b1">Accept &amp; Lock Pi</button><button data-act="share" data-id="b1">Viral Share</button></div></article><article class="card"><div class="row"><span class="chip">Translation</span><span class="chip">Global</span><span class="chip">OPEN</span></div><h3>Translate dApp onboarding from English to Arabic</h3><p>About 1,200 words. Keep glossary terms consistent and follow the layout notes.</p><div class="row sp"><span class="amt">6 Pi</span><small>by @GlobalMerchant</small></div><div class="row"><button class="gold" data-act="accept" data-id="b2">Accept &amp; Lock Pi</button><button data-act="share" data-id="b2">Viral Share</button></div></article><article class="card"><div class="row"><span class="chip">Web/Code</span><span class="chip">Global</span><span class="chip">OPEN</span></div><h3>Fix mobile layout bug on a merchant page</h3><p>The cart button overflows on 360px screens. Deliver a patched HTML/CSS file.</p><div class="row sp"><span class="amt">12 Pi</span><small>by @ShopBuilder</small></div><div class="row"><button class="gold" data-act="accept" data-id="b3">Accept &amp; Lock Pi</button><button data-act="share" data-id="b3">Viral Share</button></div></article><article class="card"><div class="row"><span class="chip">Design</span><span class="chip">Local</span><span class="chip">OPEN</span></div><h3>Shop sign and menu for a neighborhood bakery</h3><p>Print-ready sign plus one A4 menu. Warm colors, bilingual text.</p><div class="row sp"><span class="amt">5 Pi</span><small>by @BakerySam</small></div><div class="row"><button class="gold" data-act="accept" data-id="b4">Accept &amp; Lock Pi</button><button data-act="share" data-id="b4">Viral Share</button></div></article><article class="card"><div class="row"><span class="chip">Local Services</span><span class="chip">Local</span><span class="chip">OPEN</span></div><h3>Deliver 10 parcels across the district</h3><p>Same-day delivery. Send a photo of each handoff as proof.</p><div class="row sp"><span class="amt">4 Pi</span><small>by @QuickCourier</small></div><div class="row"><button class="gold" data-act="accept" data-id="b5">Accept &amp; Lock Pi</button><button data-act="share" data-id="b5">Viral Share</button></div></article><article class="card"><div class="row"><span class="chip">Local Services</span><span class="chip">Local</span><span class="chip">OPEN</span></div><h3>Weekly math tutoring for a grade 9 student</h3><p>Two one-hour sessions this week, in person or by video call.</p><div class="row sp"><span class="amt">7 Pi</span><small>by @ParentPioneer</small></div><div class="row"><button class="gold" data-act="accept" data-id="b6">Accept &amp; Lock Pi</button><button data-act="share" data-id="b6">Viral Share</button></div></article></div>
+</section>
+
+<section id="p-skill" class="pn" hidden style="display:none">
+  <h2>Proof-of-Skill Verifier</h2>
+  <p>Answer 3 questions in 60 seconds. Score 2 or more to earn a SHA-256 credential saved on this device.</p>
+  <div id="quizBox"><div class="card"><div class="row sp"><h3>AI Data Evaluation</h3><button class="gold" data-act="startQ" data-s="AI Data Evaluation">Start my 60-second check</button></div></div><div class="card"><div class="row sp"><h3>Smart Contracts</h3><button class="gold" data-act="startQ" data-s="Smart Contracts">Start my 60-second check</button></div></div><div class="card"><div class="row sp"><h3>Global Translation</h3><button class="gold" data-act="startQ" data-s="Global Translation">Start my 60-second check</button></div></div><div class="card"><div class="row sp"><h3>Local Commerce</h3><button class="gold" data-act="startQ" data-s="Local Commerce">Start my 60-second check</button></div></div></div>
+  <div id="skp"></div><h3>Your credentials</h3>
+  <div id="credList"><p class="empty">No credentials yet. Take a 60-second check to earn your first.</p></div>
+</section>
+
+<section id="p-escrow" class="pn" hidden style="display:none">
+  <h2>Escrow Vault</h2>
+  <p>Every deal follows fixed states. Pi moves only on a valid, current transition.</p>
+  <div id="fm" class="card pass"></div>
+  <div id="escList"><article class="card"><h3>Sample contract: label 50 product photos</h3><div class="row sp"><span class="amt">3 Pi</span><span><small>Delivery window </small><span class="cd">36:00:00</span></span></div><div class="flow"><span>OPEN</span><span class="cur">PI_LOCKED</span><span>PROOF_SUBMITTED</span><span>VERIFIED_RELEASED</span><span>DISPUTE_OPEN</span></div><div class="row"><button class="gold" data-act="proof" data-id="e0" data-v="0">Submit Proof (SHA-256)</button></div><div class="row"><select id="r-e0" aria-label="Dispute reason"><option>Non-delivery</option><option>Quality mismatch</option><option>Late delivery</option></select><button data-act="dispute" data-id="e0" data-v="0">Open Dispute</button></div></article></div>
+</section>
+
+<section id="p-trust" class="pn" hidden style="display:none">
+  <h2>Pioneer Trust &amp; Audit Ledger</h2>
+  <div class="card">
+    <svg class="gauge" viewBox="0 0 140 140" role="img" aria-label="Pioneer trust score ring" style="max-width:190px">
+      <defs><linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b98a22"/><stop offset="1" stop-color="#ffe08a"/></linearGradient></defs>
+      <circle cx="70" cy="70" r="56" fill="none" stroke="#241f14" stroke-width="12"/>
+      <circle id="gv" class="gv" cx="70" cy="70" r="56" pathLength="1000" fill="none" stroke="url(#gl)" stroke-width="12" stroke-linecap="round" stroke-dasharray="1 1000" transform="rotate(-90 70 70)"/>
+      <text id="gt" x="70" y="76" text-anchor="middle" font-family="Georgia,serif" font-size="36" font-weight="700" fill="#f0cf6a">150</text>
+      <text x="70" y="94" text-anchor="middle" font-size="10" fill="#9a917c">of 1000</text>
+    </svg>
+    <p id="tr" style="text-align:center"></p><div id="trp"></div>
+    <div class="fx" dir="ltr">T = min(1000, 100 + 120·C + Σ(50 / √n) + A)</div><small>C = unique skill credentials, n = deals with one counterparty, A = arbitration adjustment. Repeat deals with one counterparty earn less each time, which limits wash trading. This score is a demo, not a guarantee.</small>
+  </div>
+  <div class="card pass">
+    <h3>Trust Passport</h3>
+    <div id="pp"><p><b>@DemoPioneer</b> - Trust 150/1000 (demo wallet)<br>0 credential(s), 0 completed deal(s)</p><div class="hash">Passport hash: 8298957410983f68bc61f0b656ff709b627b2e0995bec681b3f73778636c8834</div></div>
+    <h3 class="gh" style="margin-top:10px">Your badges</h3><div id="bdg" class="row"></div><h3 class="gh">Fireside Forum post</h3><textarea id="fpost" readonly aria-label="Fireside Forum post preview"></textarea><div id="refc" class="hash"></div><div class="row"><button class="gold" data-act="sharePass">Share Trust Passport to Fireside Forum</button><button data-act="backup">Download JSON backup</button></div>
+  </div>
+  <div id="ci" class="card"></div>
+  <div class="card"><h3>How verification works</h3><p><b>Sandbox / Testnet Mode.</b> Outside Pi Browser, payments are simulated and no real Pi moves. Inside Pi Browser, payments use the Pi sandbox when the payment server is running; otherwise they are simulated and labelled as test payments.</p><p>Hashes and ECDSA P-256 signatures are checked in your browser with Web Crypto. That detects edits to the ledger on this device, but it cannot stop someone who rewrites the whole local ledger, so it is tamper-evident, not tamper-proof.</p></div>
+<h3>Transparency audit log</h3>
+  <div class="row"><button class="gold" data-act="verify">Verify Cryptographic Chain</button><button data-act="simTamper">Simulate Tamper Attack</button><button data-act="reset">Reset local data</button></div>
+  <small>Tap any entry to inspect its SHA-256 block.</small>
+<div id="vs" class="hash"></div>
+  <div id="logList"><div class="log"><b>#2 </b>Trust limits active: one credential per skill, capped deal points<br><small>2026-12-13T21:15:09.916Z</small><div class="hash">prev 2285406894336bfb... hash 41b7c2b345995fd284bcb4bc92f54584833dc0f656ff8f1775a46f4110a04d2e</div></div><div class="log"><b>#1 </b>Escrow registry initialized with 1 sample contract<br><small>2026-12-13T21:15:09.916Z</small><div class="hash">prev c37e2f7ac575d4ba... hash 2285406894336bfb5094448ce16fcf8531425f92999c489653866c5235420d57</div></div><div class="log"><b>#0 </b>Genesis: PiSkill Syndicate ledger opened<br><small>2026-12-13T21:15:09.915Z</small><div class="hash">prev 0000000000000000... hash c37e2f7ac575d4ba87ef8b2397e73cdd2a8033795dcc9e21ed721cf1e4219189</div></div></div>
+</section>
+</main>
+
+<footer>
+  <a role="button" tabindex="0" data-act="legal" data-k="privacy">Privacy Policy</a><a role="button" tabindex="0" data-act="legal" data-k="terms">Terms of Service</a><a role="button" tabindex="0" data-act="legal" data-k="tm">Pi Trademark Notice</a><a role="button" tabindex="0" data-act="legal" data-k="judges">For Pi Next Judges</a>
+  <p>PiSkill Syndicate is an independent community app.<br><small>&copy; 2026 PiSkill Syndicate Contributors &middot; MIT License</small></p>
+</footer>
+
+<nav>
+  <button data-act="tab" data-t="hub" class="on"><svg viewBox="0 0 24 24"><path d="M3 10l9-6 9 6v10H3z"/><path d="M9 20v-6h6v6"/></svg>Bounties</button>
+  <button data-act="tab" data-t="skill"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>Skills</button>
+  <button data-act="tab" data-t="escrow"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>Escrow</button>
+  <button data-act="tab" data-t="trust"><svg viewBox="0 0 24 24"><path d="M4 20V4M4 20h16"/><path d="M8 15l4-4 3 3 5-6"/></svg>Trust</button>
+</nav>
+
+<div id="jm" role="dialog" aria-live="polite"></div><div id="rc" role="status"></div>
+<div id="modal" class="mo" hidden><div class="mb" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mh"><h2 id="mt"></h2><button class="x" data-act="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="mx"></div><div class="mf"><button class="gold" data-act="close">Close</button></div></div></div>
+<div id="sheet" class="bs" hidden><div class="bsb" role="dialog" aria-modal="true" aria-labelledby="sht"><div class="bsg" aria-hidden="true"></div><div class="mh"><h2 id="sht">Pioneer Profile</h2><button class="x" data-act="sheetx" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="shx"></div></div></div>
+<div id="cel" role="dialog" aria-modal="true" aria-label="Achievement"></div><div id="toast" role="status"></div>
+
+<script>
+function report(m){try{var d=document.getElementById('dbg');d.hidden=false;d.textContent='Display issue: '+String(m).slice(0,200)}catch(e){}}
+window.addEventListener('error',function(e){if(!e.message||e.message==='Script error.'||(e.filename&&e.filename.indexOf('minepi')>-1))return;report(e.message)});
+window.addEventListener('unhandledrejection',function(e){report(e.reason&&e.reason.message?e.reason.message:e.reason)});
+function startApp(){
+'use strict';
+var SEED_LOG=[{"i":0,"t":"2026-12-13T21:15:09.915Z","n":"76a92a3c5f859a12","ev":"Genesis: PiSkill Syndicate ledger opened","prev":"0000000000000000000000000000000000000000000000000000000000000000","sd":"1e1d00bc974057c64a04ccbd6e75d27fa13579ec07e7958c1701963ee7997c95","hash":"c37e2f7ac575d4ba87ef8b2397e73cdd2a8033795dcc9e21ed721cf1e4219189"},{"i":1,"t":"2026-12-13T21:15:09.916Z","n":"85fa1b8b9b177bd8","ev":"Escrow registry initialized with 1 sample contract","prev":"c37e2f7ac575d4ba87ef8b2397e73cdd2a8033795dcc9e21ed721cf1e4219189","sd":"1e1d00bc974057c64a04ccbd6e75d27fa13579ec07e7958c1701963ee7997c95","hash":"2285406894336bfb5094448ce16fcf8531425f92999c489653866c5235420d57"},{"i":2,"t":"2026-12-13T21:15:09.916Z","n":"72b1600a524354ea","ev":"Trust limits active: one credential per skill, capped deal points","prev":"2285406894336bfb5094448ce16fcf8531425f92999c489653866c5235420d57","sd":"1e1d00bc974057c64a04ccbd6e75d27fa13579ec07e7958c1701963ee7997c95","hash":"41b7c2b345995fd284bcb4bc92f54584833dc0f656ff8f1775a46f4110a04d2e"}];
+var $=function(s){return document.querySelector(s)},$$=function(s){return Array.prototype.slice.call(document.querySelectorAll(s))};
+function h(tag,a,kids){var e=document.createElement(tag);if(a)for(var k in a){if(k==='t')e.textContent=a[k];else if(k==='c')e.className=a[k];else e.setAttribute(k,a[k])}
+(kids||[]).forEach(function(c){if(c)e.appendChild(typeof c==='string'?document.createTextNode(c):c)});return e}
+function put(sel,kids){var n=$(sel);n.textContent='';kids.forEach(function(c){n.appendChild(c)})}
+function cl(s,m){return String(s==null?'':s).replace(/[\u0000-\u001f\u007f<>]/g,' ').replace(/\s+/g,' ').trim().slice(0,m)}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function initPi(){try{if(window.Pi)Pi.init({version:'2.0',sandbox:window.PI_SANDBOX===true})}catch(e){}}
+if(window.Pi)initPi();else{try{var sc=document.createElement('script');sc.src='https://sdk.minepi.com/pi-sdk.js';sc.onload=function(){initPi();pill()};sc.onerror=function(){};document.head.appendChild(sc)}catch(e){}}
+var Z='0'.repeat(64),H=3600000,INPI=/PiBrowser/i.test(navigator.userAgent),TAMPER=false;
+var CATS=['AI/DataLab Tasks','Translation','Web/Code','Design','Local Services'];
+var FL=['OPEN','PI_LOCKED','PROOF_SUBMITTED','BUYER_REVIEW','VERIFIED_RELEASED','DISPUTE_OPEN','JURY_RESOLVED'];
+var ID=/^[A-Za-z0-9_-]{1,40}$/;
+function fresh(){return {user:null,demo:true,rel:0,adj:0,seeded:0,creds:[],escrows:[],log:[],pids:[],badges:[],shares:0,refBy:'',
+bounties:[
+{id:'b1',cat:'AI/DataLab Tasks',scope:'global',title:'Rate 200 chatbot answers for factual accuracy',desc:'Score each reply 1-5 with the supplied rubric and flag any invented sources.',reward:8,by:'DataLabPi',st:'OPEN'},
+{id:'b2',cat:'Translation',scope:'global',title:'Translate dApp onboarding from English to Arabic',desc:'About 1,200 words. Keep glossary terms consistent and follow the layout notes.',reward:6,by:'GlobalMerchant',st:'OPEN'},
+{id:'b3',cat:'Web/Code',scope:'global',title:'Fix mobile layout bug on a merchant page',desc:'The cart button overflows on 360px screens. Deliver a patched HTML/CSS file.',reward:12,by:'ShopBuilder',st:'OPEN'},
+{id:'b4',cat:'Design',scope:'local',title:'Shop sign and menu for a neighborhood bakery',desc:'Print-ready sign plus one A4 menu. Warm colors, bilingual text.',reward:5,by:'BakerySam',st:'OPEN'},
+{id:'b5',cat:'Local Services',scope:'local',title:'Deliver 10 parcels across the district',desc:'Same-day delivery. Send a photo of each handoff as proof.',reward:4,by:'QuickCourier',st:'OPEN'},
+{id:'b6',cat:'Local Services',scope:'local',title:'Weekly math tutoring for a grade 9 student',desc:'Two one-hour sessions this week, in person or by video call.',reward:7,by:'ParentPioneer',st:'OPEN'}]}}
+function num(x){return typeof x==='number'&&isFinite(x)}
+function valid(d){try{return !!d&&Array.isArray(d.bounties)&&Array.isArray(d.escrows)&&Array.isArray(d.creds)&&Array.isArray(d.log)&&Array.isArray(d.pids)&&d.bounties.length<=60&&d.escrows.length<=100&&d.log.length<=2000&&d.creds.length<=100&&num(d.rel)&&num(d.adj)&&typeof d.demo==='boolean'&&
+d.bounties.every(function(b){return ID.test(b.id)&&typeof b.title==='string'&&typeof b.desc==='string'&&typeof b.by==='string'&&num(b.reward)&&FL.indexOf(b.st)>-1&&(b.scope==='global'||b.scope==='local')&&CATS.indexOf(b.cat)>-1})&&
+d.escrows.every(function(e){return ID.test(e.id)&&typeof e.title==='string'&&FL.indexOf(e.st)>-1&&num(e.amt)&&num(e.dl)&&typeof e.proof==='string'&&typeof e.res==='string'})&&
+d.creds.every(function(c){return typeof c.skill==='string'&&typeof c.hash==='string'&&typeof c.id==='string'&&typeof c.ts==='string'&&num(c.score)})&&
+d.log.every(function(e){return num(e.i)&&typeof e.hash==='string'&&typeof e.ev==='string'&&typeof e.prev==='string'&&typeof e.sd==='string'&&typeof e.n==='string'&&typeof e.t==='string'})}catch(e){return false}}
+var S=fresh(),KEY='psy_v3',loadBad=false;
+try{var raw=localStorage.getItem(KEY);if(raw){var d=JSON.parse(raw);if(valid(d))S=d;else loadBad=true}}catch(e){loadBad=true}
+var VIEW={mode:'all',cat:'All',q:''};
+S.badges=Array.isArray(S.badges)?S.badges:[];S.cont=num(S.cont)?S.cont:0;S.streak=num(S.streak)?S.streak:0;S.lastDay=typeof S.lastDay==='string'?S.lastDay:'';S.circle=Array.isArray(S.circle)?S.circle.filter(function(x){return typeof x==='string'}).slice(0,5):[];S.shares=num(S.shares)?S.shares:0;S.refBy=typeof S.refBy==='string'?S.refBy:'';
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function trT(m){var d=(typeof DICT!=='undefined'&&DICT[LANG])||null;if(!d||LANG==='en')return m;if(d[m])return d[m];var i=m.indexOf(': ');return i>0&&d[m.slice(0,i)]?d[m.slice(0,i)]+': '+m.slice(i+2):m}
+var tt;function toast(m){var t=$('#toast');t.textContent=trT(m);t.style.display='block';clearTimeout(tt);tt=setTimeout(function(){t.style.display='none'},2800)}
+function alertsOn(){try{return localStorage.getItem('psy_alert')!=='0'}catch(e){return true}}
+function atoast(m){if(alertsOn()){toast(m);chime()}}
+function tmo(p,ms){return Promise.race([p,new Promise(function(_,rj){setTimeout(function(){rj(new Error('timeout'))},ms)})])}
+var BADGES={cred:['Verified Pioneer','You passed your first 60-second skill check.'],master:['Syndicate Scholar','You hold credentials in all four skills.'],deal:['Deal Closer','Your first escrow deal is complete and Pi is released.'],jury:['Peer Juror','You cast the deciding vote in a Peer Jury arbitration.']},cet;
+function celebrate(k){var c=$('#cel'),b=BADGES[k];c.textContent='';var sv=document.createElement('div');
+sv.innerHTML='<svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="cg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#b98a22"/></linearGradient></defs><path d="M20 3l14 5v11c0 9-6 15-14 18C12 34 6 28 6 19V8z" fill="#17130a" stroke="url(#cg)" stroke-width="2"/><path d="M13 21l5 5 9-11" fill="none" stroke="url(#cg)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+c.appendChild(h('div',{c:'cb'},[sv.firstChild,h('small',{t:'Badge unlocked'}),h('h2',{t:b[0]}),h('p',{t:b[1]}),h('button',{c:'gold','data-act':'celx',t:'Continue'})]));
+c.classList.add('on');chime();clearTimeout(cet);cet=setTimeout(function(){c.classList.remove('on')},6000)}
+function awardBadge(k){if(S.badges.indexOf(k)>-1||!BADGES[k])return false;S.badges.push(k);save();celebrate(k);addLog('Badge unlocked: '+BADGES[k][0]);return true}
+async function sha(s){try{var b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return Array.prototype.map.call(new Uint8Array(b),function(x){return x.toString(16).padStart(2,'0')}).join('')}catch(e){var x=2166136261;for(var i=0;i<s.length;i++){x^=s.charCodeAt(i);x=Math.imul(x,16777619)>>>0}return x.toString(16).padStart(8,'0').repeat(8)}}
+function nonce(){try{var a=new Uint8Array(8);crypto.getRandomValues(a);return Array.prototype.map.call(a,function(x){return x.toString(16).padStart(2,'0')}).join('')}catch(e){return Math.random().toString(16).slice(2,18).padEnd(16,'0')}}
+function me(){return S.user||'DemoPioneer'}
+function snapStr(){return JSON.stringify([S.demo,S.rel,S.adj,S.bounties.map(function(b){return [b.id,b.st,b.reward]}),S.escrows.map(function(e){return [e.id,e.st,e.amt,e.proof,e.res,e.v||0]}),S.creds.map(function(c){return c.hash})].concat(S.cont?[S.cont]:[]))}
+var lq=Promise.resolve();
+function addLog(ev){ev=cl(ev,160);var snap=snapStr(),t=new Date().toISOString();
+lq=lq.then(async function(){var p=S.log.length?S.log[S.log.length-1].hash:Z,n=nonce(),sd=await sha(snap);
+var e={i:S.log.length,t:t,n:n,ev:ev,prev:p,sd:sd};e.hash=await sha(p+'|'+n+'|'+t+'|'+ev+'|'+sd);await signE(e);S.log.push(e);save();renderLedger();syncLedger([e]);pushState();tvlPush();receipt(e);teleUpdate();try{renderTicker()}catch(x){}}).catch(function(){});return lq}
+async function merkle(hs){if(!hs.length)return Z;var l=hs.slice();while(l.length>1){var n=[];for(var i=0;i<l.length;i+=2)n.push(await sha(l[i]+(l[i+1]||l[i])));l=n}return l[0]}
+async function audit(quiet){await lq;var p=Z,bad=-1,why='',ns=0,nr=0;
+for(var i=0;i<S.log.length;i++){var e=S.log[i];if(e.i!==i||e.prev!==p){bad=i;why='broken chain link';break}
+var x=await sha(e.prev+'|'+e.n+'|'+e.t+'|'+e.ev+'|'+e.sd);if(x!==e.hash){bad=i;why='entry hash mismatch';if(e.rc&&SRVUP){try{var rv=await tmo(api('/api/receipts/verify',{parts:['LEDGER',String(e.i),x],receipt:e.rc}),4000);if(rv&&rv.valid===false)why+=' (ECDSA hash check and server HMAC receipt both reject it)'}catch(z){}}break}if(e.g&&e.k){if(!(await vsig(e))){bad=i;why='signature invalid';break}ns++}p=e.hash}
+if(bad<0&&S.log.length){var cur=await sha(snapStr());if(cur!==S.log[S.log.length-1].sd){bad=S.log.length-1;why='state changed outside the ledger'}}
+if(bad<0&&SRVUP){var it=S.log.filter(function(e){return e.rc}).slice(-100);if(it.length){try{var rr=await tmo(api('/api/receipts/verify',{items:it.map(function(e){return {parts:['LEDGER',String(e.i),e.hash],receipt:e.rc}})}),5000);if(rr&&rr.valid)nr=it.length;else if(rr){var fi=Array.isArray(rr.results)?rr.results.indexOf(false):0;bad=it[fi<0?0:fi].i;why='server HMAC receipt mismatch'}}catch(z){}}}
+var ok=bad<0,root=await merkle(S.log.map(function(e){return e.hash}));TAMPER=!ok;
+var v=$('#vs');v.className='hash '+(ok?'ok':'bad');
+v.textContent=ok?'Chain intact: '+S.log.length+' entries verified (ECDSA signatures: '+ns+', server HMAC receipts: '+nr+'). Merkle root: '+root:'Tampering detected at entry #'+bad+' ('+why+'). Value actions are locked.';
+if(!ok)toast('Integrity check failed: '+why);else if(!quiet)toast('Hash chain verified: '+S.log.length+' entries intact');return ok}
+var last={};function gate(k,ms){var n=Date.now();if(last[k]&&n-last[k]<ms)return false;last[k]=n;return true}
+var busy={};
+function copy(t){try{if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(t)}catch(e){}
+var a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(e){}document.body.removeChild(a);return Promise.resolve()}
+function share(title,text){text=String(text).replace(/[\u0000-\u0009\u000b\u000c\u000e-\u001f\u007f<>]/g,' ').slice(0,6000);
+try{if(window.Pi&&typeof Pi.shareFile==='function'&&INPI){Pi.shareFile(new File([text],'piskill-share.txt',{type:'text/plain'}));toast('Share dialog opened');return}}catch(e){}
+copy(title+'\n'+text).then(function(){toast('Copied. Paste it into Fireside Forum or a Pi chat.')}).catch(function(){$('#mt').textContent=title;put('#mx',[h('div',{c:'hash',t:text})]);$('#modal').hidden=false;toast('Copy blocked. Select the link and copy it manually.')})}
+function syncLedger(a){if(!SRVUP)return Promise.resolve();try{var x=a.filter(function(e){return e&&e.g&&e.k});if(!x.length)return Promise.resolve();
+api('/api/ledger/sync',{entries:x}).catch(function(){});
+return api('/api/ledger/attest',{entries:x}).then(function(r){if(r&&Array.isArray(r.receipts)&&r.receipts.length===x.length){x.forEach(function(e,i){e.rc=r.receipts[i]});save();teleUpdate()}}).catch(function(){})}catch(e){return Promise.resolve()}}
+function syncAll(){for(var i=0;i<S.log.length;i+=100)syncLedger(S.log.slice(i,i+100))}
+var pst,SRVUP=false;
+function pushState(){if(!SRVUP)return;clearTimeout(pst);pst=setTimeout(function(){try{api('/api/state/push',{nonce:nonce()+nonce(),bounties:S.bounties,credentials:S.creds,
+escrows:S.escrows.map(function(e){return {id:e.id,bid:e.bid,title:e.title,amt:e.amt,st:e.st,v:e.v||0,split:e.split===1?1:0,proof:e.proof,reason:e.reason,res:e.res}})}).catch(function(){})}catch(x){}},800)}
+function api(u,b){return fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})}
+function onInc(p){toast('Incomplete payment found');addLog('Incomplete payment '+cl(p&&p.identifier,40));try{var t=p&&p.transaction&&p.transaction.txid;if(p&&p.identifier)api('/api/payments/incomplete',{payment:{identifier:p.identifier,transaction:{txid:t||''}}}).catch(function(){})}catch(e){}}
+function demoWallet(){S.user='DemoPioneer';S.demo=true;S.wallet='';S.token='';S.verified=false;save();hdr();renderAll();toast('Demo Pioneer wallet connected');addLog('Wallet connected: demo pioneer')}
+async function connect(){
+if(!window.Pi||!INPI){demoWallet();return}
+var done=false,t=setTimeout(function(){if(!done){done=true;demoWallet()}},20000);
+try{var a=await Pi.authenticate(['username','payments','wallet_address'],onInc);if(done)return;done=true;clearTimeout(t);
+var un=cl(a&&a.user&&a.user.username,40)||'Pioneer',uid=cl(a&&a.user&&a.user.uid,64),vr=null;
+try{vr=await api('/api/auth/verify',{accessToken:String(a&&a.accessToken||'')})}catch(x){vr=null}
+if(vr&&vr.ok&&vr.user){S.user=cl(vr.user.username,40)||un;S.uid=cl(vr.user.uid,64)||uid;S.wallet=cl(vr.user.wallet_address,60)||cl(a.user.wallet_address,60);S.token=String(vr.token||'').slice(0,1200);S.verified=true}
+else{S.user=un;S.uid=uid;S.wallet=cl(a&&a.user&&a.user.wallet_address,60);S.token='';S.verified=false}
+S.demo=false;save();hdr();renderAll();toast('Connected as @'+S.user);addLog('Wallet connected: @'+S.user+(S.verified?' (server verified)':''))}
+catch(e){if(!done){done=true;clearTimeout(t);demoWallet()}}}
+function hdr(){var w=$('#wb'),tp=$('#tp');if(S.user){w.textContent='@'+S.user;w.dataset.act='profile';tp.hidden=false;$('#tpv').textContent=String(calc())}else{w.textContent='Connect Pi Wallet';w.dataset.act='connect';tp.hidden=true}}
+function pay(a,memo,cb){
+if(TAMPER)return toast('Locked: integrity check failed');
+if(!num(a)||a<=0||a>1000)return toast('Invalid payment amount');
+var fired=false;function once(id,tx){if(fired)return;fired=true;id=cl(id,80);if(!id||S.pids.indexOf(id)>-1)return toast('Duplicate payment ignored');S.pids.push(id);S.pids=S.pids.slice(-50);cb(id,tx)}
+if(!S.demo&&window.Pi&&SRV){try{Pi.createPayment({amount:a,memo:cl(memo,60),metadata:{app:'piskill-syndicate'}},{
+onReadyForServerApproval:function(id){api('/api/payments/approve',{paymentId:id}).then(function(){toast('Payment approved by the server')}).catch(function(){toast('Payment server unavailable. Start server.js to approve Pi payments.')})},
+onReadyForServerCompletion:function(id,tx){api('/api/payments/complete',{paymentId:id,txid:tx}).then(function(){once(id,tx)}).catch(function(){toast('The server could not confirm this payment')})},
+onCancel:function(){toast('Payment cancelled')},
+onError:function(e){toast('Payment error: '+cl(e&&e.message?e.message:e,80))}})}catch(e){toast('Pi payment is unavailable here')}}
+else{toast((S.demo?'Demo payment: ':'Test payment (no payment server found): ')+a+' Pi');once('demo-'+Date.now().toString(36)+nonce())}}
+function tab(t){$$('.pn').forEach(function(p){var on=p.id==='p-'+t;p.classList.toggle('on',on);p.hidden=!on;p.style.display=on?'block':'none'});$$('nav button').forEach(function(b){b.classList.toggle('on',b.dataset.t===t)});window.scrollTo(0,0)}
+
+function cpOf(e){var b=S.bounties.filter(function(x){return x.id===e.bid})[0];return b?b.by:'sample'}
+function dealPts(){var c={},t=0;S.escrows.forEach(function(e){if(e.st==='VERIFIED_RELEASED'){var k=cpOf(e);c[k]=(c[k]||0)+1;t+=50/Math.sqrt(c[k])}});return t}
+function calc(){var u={};S.creds.forEach(function(c){u[c.skill]=1});return Math.max(0,Math.min(1000,Math.round((S.demo?0:100)+Object.keys(u).length*120+dealPts()+S.adj+(S.cont||0))))}
+function renderTicker(){var lk=0;S.escrows.forEach(function(e){if(e.st==='PI_LOCKED'||e.st==='PROOF_SUBMITTED'||e.st==='BUYER_REVIEW')lk+=(num(e.lk)?e.lk:e.amt)});
+$('#k1').textContent=r2(lk).toLocaleString();
+$('#k2').textContent=S.bounties.filter(function(b){return b.st==='OPEN'}).length;
+$('#k3').textContent=S.escrows.filter(function(e){return e.st==='VERIFIED_RELEASED'}).length}
+function renderBounties(){
+var q=VIEW.q.toLowerCase();
+var L=S.bounties.filter(function(b){return (VIEW.mode==='all'||b.scope===VIEW.mode)&&(VIEW.cat==='All'||b.cat===VIEW.cat)&&(b.title+' '+b.desc+' '+b.cat).toLowerCase().indexOf(q)>-1});
+put('#list',L.length?L.map(function(b){var at={c:'gold','data-act':'accept','data-id':b.id,t:b.st==='OPEN'?'Accept & Lock Pi':'Pi locked'};if(b.st!=='OPEN')at.disabled='';
+return h('article',{c:'card'},[
+h('div',{c:'row'},[h('span',{c:'chip'},[ico(b.cat),document.createTextNode(b.cat)]),h('span',{c:'chip',t:b.scope==='local'?'Local':'Global'}),h('span',{c:'chip',t:b.st}),b.split===1?h('span',{c:'chip',t:'Split 50/50'}):null]),
+h('h3',{t:b.title}),h('p',{t:b.desc}),
+h('div',{c:'row sp'},[h('span',{c:'amt',t:b.reward+' Pi'}),h('small',{t:'by @'+b.by})]),
+h('div',{c:'row'},[h('button',at),h('button',{'data-act':'share','data-id':b.id,t:'Viral Share'})])])}):[h('p',{c:'empty',t:'Nothing matches yet. Try another search or post your own bounty.'})]);
+renderTicker()}
+
+var QZ={'AI Data Evaluation':[
+['Two answers are fluent, but A cites a source that does not exist. Which scores higher on factuality?',['Answer A','Answer B, which cites verifiable sources','They tie'],1],
+['Annotators disagree often on one label. Best first step?',['Drop the label','Average the scores','Clarify the guideline with examples and recalibrate'],2],
+['Which is a sign of label leakage?',['Test items also appear in training data','Balanced classes','A larger batch size'],0]],
+'Smart Contracts':[
+['Which pattern helps prevent reentrancy?',['Call external contracts first','Update state before external calls','Raise the gas limit'],1],
+['An escrow release should require',['Any caller to trigger it','Only a timestamp','Explicit state conditions and authorized parties'],2],
+['Solidity before 0.8 guards against overflow with',['Checked math such as SafeMath','More comments','A higher gas price'],0]],
+'Global Translation':[
+['How should you handle the idiom "break the ice"?',['Translate word for word','Use an equivalent expression with the same meaning','Leave it out'],1],
+['Right-to-left languages need',['Smaller fonts','Uppercase text','Mirrored layout and bidi-aware text'],2],
+['Glossary consistency means',['The same term is translated the same way each time','Always using shorter words','Always using a formal tone'],0]],
+'Local Commerce':[
+['A buyer meets a seller in person. Safest Pi flow?',['Pay in full before meeting','Lock Pi in escrow, release after confirmed handoff','Cash only, no record'],1],
+['Fair local prices are best set by',['Comparing recent nearby prices','Charging the maximum','Picking a random number'],0],
+['A customer disputes a late delivery. First step?',['Refund everyone','Ignore it','Review proof and timestamps'],2]]};
+var Q=null,QT=null;
+function renderQuiz(){
+if(!Q){put('#quizBox',Object.keys(QZ).map(function(k){return h('div',{c:'card'},[h('div',{c:'row sp'},[h('h3',{t:k}),h('button',{c:'gold','data-act':'startQ','data-s':k,t:'Start my 60-second check'})])])}));return}
+if(Q.res){put('#quizBox',[h('div',{c:'card'},[h('h3',{t:Q.skill+': '+Q.res.score+'/3'}),h('p',{c:Q.res.pass?'ok':'bad',t:Q.res.msg}),h('div',{c:'hash',t:Q.res.hash||''}),h('div',{c:'row'},[h('button',{c:'gold','data-act':'resetQ',t:'Back to assessments'})])])]);return}
+put('#quizBox',[h('div',{c:'card'},[h('div',{c:'row sp'},[h('h3',{t:Q.skill}),h('span',{c:'cd',id:'qt',t:Q.left+'s'})])].concat(QZ[Q.skill].map(function(q,i){
+return h('div',{c:'q'},[h('b',{t:(i+1)+'. '+q[0]})].concat(q[1].map(function(o,j){return h('label',{},[h('input',{type:'radio',name:'q'+i,value:String(j)}),document.createTextNode(o)])})))}),
+[h('div',{c:'row'},[h('button',{c:'gold','data-act':'submitQ',t:'Submit answers'}),h('button',{'data-act':'resetQ',t:'Cancel'})])]))])}
+function startQ(s){if(!Object.prototype.hasOwnProperty.call(QZ,s))return;clearInterval(QT);Q={skill:s,left:60};renderQuiz();
+QT=setInterval(function(){if(!Q||Q.res){clearInterval(QT);return}Q.left--;var e=$('#qt');if(e)e.textContent=Q.left+'s';if(Q.left<=0){toast('Time is up');submitQ()}},1000)}
+async function submitQ(){
+if(!Q||Q.res||busy.q)return;busy.q=1;clearInterval(QT);var sc=0;
+try{QZ[Q.skill].forEach(function(q,i){var r=document.querySelector('input[name="q'+i+'"]:checked');if(r&&+r.value===q[2])sc++});
+var ok=sc>=2;Q.res={score:sc,pass:ok,msg:ok?'Well done! Your credential is saved below.':'Almost there. You need 2 of 3 correct. You can try again.'};
+if(ok){var ts=new Date().toISOString();var x=await sha('PISKILL|'+Q.skill+'|'+sc+'/3|'+me()+'|'+ts+'|'+nonce());
+S.creds.push({id:x.slice(0,12),skill:Q.skill,score:sc,ts:ts,hash:x,user:me()});Q.res.hash='SHA-256: '+x;toast('Credential saved: '+Q.skill);addLog('Skill credential saved: '+Q.skill+' '+sc+'/3 #'+x.slice(0,12));var uq={};S.creds.forEach(function(c){uq[c.skill]=1});awardBadge('cred');if(Object.keys(uq).length>=4)awardBadge('master')}
+else toast('Score '+sc+'/3. Try again.');
+save();renderQuiz();renderAll()}finally{busy.q=0}}
+function renderCreds(){
+put('#credList',S.creds.length?S.creds.map(function(c,i){return h('div',{c:'card pass'},[h('div',{c:'row sp'},[h('b',{t:c.skill}),h('span',{c:'chip',t:c.score+'/3'})]),h('div',{c:'hash',t:c.hash}),h('small',{t:'@'+cl(c.user,40)+' on '+cl(c.ts,10)}),h('div',{c:'row'},[h('button',{'data-act':'shareCred','data-i':String(i),t:'Viral Share'}),h('button',{'data-act':'certCred','data-i':String(i),t:'Download signed certificate'})])])}):[h('p',{c:'empty',t:'No credentials yet. Take a 60-second check to earn your first.'})])}
+
+function fmt(ms){if(ms<0)ms=0;var s=Math.floor(ms/1000),hr=Math.floor(s/3600),m=Math.floor(s%3600/60);s=s%60;return (hr?hr+':':'')+String(m).padStart(hr?2:1,'0')+':'+String(s).padStart(2,'0')}
+function getE(id){return S.escrows.filter(function(e){return e.id===id})[0]}
+var TR={PI_LOCKED:['PROOF_SUBMITTED','DISPUTE_OPEN'],PROOF_SUBMITTED:['BUYER_REVIEW','VERIFIED_RELEASED','DISPUTE_OPEN'],BUYER_REVIEW:['VERIFIED_RELEASED','DISPUTE_OPEN'],DISPUTE_OPEN:['JURY_RESOLVED']};
+function move(e,to){var ok=TR[e.st];if(!ok||ok.indexOf(to)<0)return false;e.st=to;e.v=(e.v||0)+1;return true}
+function bst(e,s){var b=S.bounties.filter(function(x){return x.id===e.bid})[0];if(b)b.st=s}
+function renderEscrow(){
+put('#escList',S.escrows.length?S.escrows.slice().reverse().map(function(e){
+var live=(e.st==='PI_LOCKED'||e.st==='PROOF_SUBMITTED'||e.st==='BUYER_REVIEW'),v=String(e.v||0),acts=[];
+var pa={c:'gold','data-act':'proof','data-id':e.id,'data-v':v,t:'Submit Proof (SHA-256)'};
+if(e.st==='PI_LOCKED')acts.push(h('button',{'data-act':'sample','data-id':e.id,t:'1-Click Sample Proof'}));if(e.st==='PI_LOCKED')acts.push(h('textarea',{id:'w-'+e.id,maxlength:'2000',placeholder:'Paste your deliverable here. Its SHA-256 digest becomes your proof.','aria-label':'Deliverable'}));else pa.disabled='';
+acts.push(h('button',pa));
+if(e.st==='PROOF_SUBMITTED')acts.push(h('button',{c:'gold','data-act':'release','data-id':e.id,'data-v':v,t:e.split===1?'Pay M2 & Release Pi':'Approve & Release Pi'}),h('button',{'data-act':'jury','data-id':e.id,'data-v':v,t:'Peer Jury Vote'}));
+if(e.st==='BUYER_REVIEW')acts.push(h('button',{c:'gold','data-act':'release','data-id':e.id,'data-v':v,t:e.split===1?'Pay M2 & Release Pi':'Approve & Release Pi'}));
+if(e.st==='DISPUTE_OPEN'&&!e.res){acts.push(h('p',{t:'Reason: '+cl(e.reason,30)}));acts.push(h('button',{c:'gold','data-act':'arbitrate','data-id':e.id,'data-v':v,t:'Peer Jury Vote'}))}
+var sa={id:'r-'+e.id,'aria-label':'Dispute reason'},da={'data-act':'dispute','data-id':e.id,'data-v':v,t:'Open Dispute'};if(!live){sa.disabled='';da.disabled=''}
+var dis=[h('select',sa,['Non-delivery','Quality mismatch','Late delivery'].map(function(o){return h('option',{t:o})})),h('button',da)];
+return h('article',{c:'card'},[h('h3',{t:e.title}),
+h('div',{c:'row sp'},[h('span',{c:'amt',t:e.amt+' Pi'}),live?h('span',{},[h('small',{t:'Delivery window '}),h('span',{c:'cd','data-dl':String(e.dl),t:fmt(e.dl-Date.now())})]):null]),
+e.split===1&&num(e.m1)&&num(e.m2)&&num(e.f1)&&num(e.f2)?h('div',{c:'hash',t:'M1 deposit lock: '+e.m1+' Pi (fee '+e.f1+') | M2 final delivery: '+e.m2+' Pi (fee '+e.f2+') | '+(e.st==='VERIFIED_RELEASED'?'both paid':'M2 due at release')}):h('small',{t:'Protocol fee: '+fee(e.amt)+' Pi (demo estimate)'}),
+typeof e.r1==='string'&&e.r1?h('div',{c:'hash',t:'M1 receipt: '+e.r1}):null,typeof e.r2==='string'&&e.r2?h('div',{c:'hash',t:'M2 receipt: '+e.r2}):null,
+h('div',{c:'flow'},FL.map(function(s){return h('span',s===e.st?{c:'cur',t:s}:{t:s})})),pbar(e),
+e.proof?h('div',{c:'hash',t:'Delivery receipt: '+e.proof}):null,e.proof?h('div',{c:'row'},[h('button',{'data-act':'certProof','data-id':e.id,t:'Download signed certificate'})]):null,
+e.res?h('p',{c:e.res.indexOf('refund')>-1?'bad':'ok',t:e.res}):null,
+acts.length?h('div',{c:'row'},acts):null,dis.length?h('div',{c:'row'},dis):null])}):[h('p',{c:'empty',t:'No active deals yet. Accept a bounty to begin.'})]);
+renderTicker()}
+function barEl(p){return h('div',{c:'pg',role:'progressbar','aria-valuemin':'0','aria-valuemax':'100','aria-valuenow':String(p)},[h('i',{style:'width:'+p+'%'})])}
+function pbar(e){var m={PI_LOCKED:25,PROOF_SUBMITTED:50,BUYER_REVIEW:75,VERIFIED_RELEASED:100,DISPUTE_OPEN:50,JURY_RESOLVED:100},p=m[e.st]||0;
+return h('div',{},[barEl(p),h('div',{c:'pgl'},[h('span',{t:e.split===1?'M1 deposit locked | M2 paid at release':'Escrow progress'}),h('span',{t:p+'%'})])])}
+async function passPost(){var ids=S.creds.map(function(c){return c.id}),t=calc(),ph=await sha('PASSPORT|'+me()+'|'+t+'|'+ids.join(',')),ref=(await sha('REF|'+me())).slice(0,8),d=S.escrows.filter(function(e){return e.st==='VERIFIED_RELEASED'}).length;
+var u=await mkLink('passport',{u:me(),t:t,i:ids,c:ids.length,d:d,ph:ph,r:ref});
+var text='I reached Trust '+t+'/1000 on PiSkill Syndicate as @'+me()+'.\n'+ids.length+' verified skill credential(s), '+d+' escrow deal(s) completed.\nEvery deal is SHA-256 proofed and logged in a signed, tamper-evident ledger.\nVerify my passport: '+u+'\nReferral code: '+ref+'\n#PiNetwork #PiNext #PiSkill';
+return {text:text,ref:ref,link:u}}
+async function extras(t){try{
+var u={};S.creds.forEach(function(c){u[c.skill]=1});var nu=Object.keys(u).length;
+put('#skp',[h('div',{c:'card'},[h('div',{c:'pgl'},[h('span',{t:'Skill credentials'}),h('span',{t:nu+' of 4'})]),barEl(nu*25),h('small',{t:nu>=4?'All four skills verified. Syndicate Scholar earned.':'Each new skill adds 120 trust points.'})])]);
+var ri=RK.map(function(r){return t<r[0]}).indexOf(true);if(ri<0)ri=RK.length-1;var pv=ri?RK[ri-1][0]:0,pct=Math.max(0,Math.min(100,Math.round((t-pv)/(RK[ri][0]-pv)*100)));
+put('#trp',[barEl(pct),h('div',{c:'pgl'},[h('span',{t:RK[ri+1]?(RK[ri][0]-t)+' points to '+RK[ri+1][1]:'Top rank reached'}),h('span',{t:pct+'%'})])]);
+put('#bdg',!S.badges.length?[h('p',{c:'empty',t:'No badges earned yet — pass a 60s skill check or complete Judge Mode'})]:Object.keys(BADGES).map(function(k){var on=S.badges.indexOf(k)>-1;return h('span',{c:'chip'+(on?' live':''),title:BADGES[k][1],t:(on?'':'Locked: ')+BADGES[k][0]})}));
+var pp=await passPost();$('#fpost').value=pp.text;
+$('#refc').textContent='Referral code: '+pp.ref+' | Shares sent: '+S.shares+(S.refBy?' | You joined via code '+S.refBy:'')}catch(x){}}
+function relGain(e){var n=1;S.escrows.forEach(function(x){if(x!==e&&x.st==='VERIFIED_RELEASED'&&cpOf(x)===cpOf(e))n++});return Math.round(50/Math.sqrt(n))}
+function tick(){
+var now=Date.now(),ch=false;
+S.escrows.forEach(function(e){if(e.dl<now){
+if(e.st==='PI_LOCKED'&&move(e,'DISPUTE_OPEN')){e.reason='Late delivery';bst(e,'DISPUTE_OPEN');ch=true;addLog('Deadline missed, dispute opened: '+e.title);atoast('Deadline passed. Dispute opened.')}
+else if(e.st==='PROOF_SUBMITTED'&&e.split===1&&move(e,'DISPUTE_OPEN')){e.reason='Late delivery';bst(e,'DISPUTE_OPEN');ch=true;addLog('Review window ended with M2 unpaid, escalated to arbitration: '+e.title);atoast('Review window ended. Escalated to arbitration.')}
+else if(e.st==='PROOF_SUBMITTED'&&move(e,'VERIFIED_RELEASED')){S.rel++;bst(e,'VERIFIED_RELEASED');ch=true;addLog('Review window ended, Pi auto-released: '+e.title);atoast('Review window ended. Pi released.')}}});
+if(ch){save();renderAll()}
+$$('.cd[data-dl]').forEach(function(el){el.textContent=fmt(+el.dataset.dl-now)})}
+
+var RK=[[200,'Newcomer'],[400,'Builder'],[600,'Trusted pioneer'],[800,'Guardian'],[1001,'Syndicate elder']];
+async function renderLedger(){
+var t=calc();$('#gt').textContent=String(t);var tpv=$('#tpv');if(tpv)tpv.textContent=String(t);$('#gv').setAttribute('stroke-dasharray',t+' 1000');
+$('#tr').textContent='Rank: '+RK.filter(function(r){return t<r[0]})[0][1];
+var ph=await sha('PASSPORT|'+me()+'|'+t+'|'+S.creds.map(function(c){return c.id}).join(','));S.ph=ph;
+var deals=S.escrows.filter(function(e){return e.st==='VERIFIED_RELEASED'}).length;
+put('#pp',[h('p',{},[h('b',{t:'@'+me()}),document.createTextNode(' - Trust '+t+'/1000'+(S.demo?' (demo wallet)':' (Pi Browser account)')),h('br'),document.createTextNode(S.creds.length+' credential(s), '+deals+' completed deal(s)')]),h('div',{c:'hash',t:'Passport hash: '+ph})]);
+await extras(t);put('#logList',S.log.length?S.log.slice().reverse().map(function(e){return h('div',{c:'log',role:'button',tabindex:'0','data-act':'inspect','data-i':String(e.i),'aria-label':'Inspect block #'+e.i},[h('b',{t:'#'+e.i+' '}),document.createTextNode(e.ev),h('br'),h('small',{t:e.t}),h('div',{c:'hash',t:'prev '+e.prev.slice(0,16)+'... hash '+e.hash})])}):[h('p',{c:'empty',t:'The audit log starts with your first action.'})])}
+function backup(){try{var data=JSON.stringify({app:'PiSkill Syndicate',exported:new Date().toISOString(),user:me(),wallet:S.wallet||'',badges:S.badges,streak:S.streak,continuity:S.cont||0,circle:S.circle,trust:calc(),credentials:S.creds,escrows:S.escrows,auditLog:S.log},null,2);
+var u=URL.createObjectURL(new Blob([data],{type:'application/json'}));var a=document.createElement('a');a.href=u;a.download='piskill-backup.json';document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(u)},1500);toast('Backup downloaded')}catch(e){toast('Backup failed')}}
+function renderAll(){[renderBounties,renderQuiz,renderEscrow,renderCreds,renderLedger,renderTicker,renderCheckin,renderFee].forEach(function(f){try{f()}catch(e){report(e&&e.message?e.message:e)}})}
+
+
+function lockedNow(){var lk=0;S.escrows.forEach(function(e){if(e.st==='PI_LOCKED'||e.st==='PROOF_SUBMITTED'||e.st==='BUYER_REVIEW')lk+=(num(e.lk)?e.lk:e.amt)});return r2(lk)}
+function tvlGet(){try{var a=JSON.parse(localStorage.getItem('psy_tvl')||'[]');return Array.isArray(a)?a.filter(function(q){return q&&num(q.v)&&num(q.t)}):[]}catch(e){return []}}
+function tvlPush(){try{var a=tvlGet();a.push({t:Date.now(),v:lockedNow()});localStorage.setItem('psy_tvl',JSON.stringify(a.slice(-200)))}catch(e){}}
+var rct;function receipt(e){try{var r=$('#rc');if(!r||!e||!e.hash)return;r.textContent='';r.appendChild(h('b',{t:'Receipt'}));r.appendChild(h('span',{c:'mono',t:'#'+e.i+' '+e.hash.slice(0,10)+'...'+e.hash.slice(-4)+' '+e.t.slice(11,19)+' UTC'}));r.appendChild(h('button',{'data-act':'copyrc','data-h':e.hash,t:'Copy'}));r.style.display='flex';clearTimeout(rct);rct=setTimeout(function(){r.style.display='none'},7000)}catch(x){}}
+function teleUpdate(){try{$('#t-h').textContent='#'+S.log.length;var lk=lockedNow(),req=0;S.escrows.forEach(function(e){if(e.st==='PI_LOCKED'||e.st==='PROOF_SUBMITTED'||e.st==='BUYER_REVIEW')req+=e.amt});$('#t-sol').textContent=(req>0?Math.min(100,Math.round(lk/req*100)):100)+'% Backed'+(S.demo?' (demo)':'');var i=$('#t-int');i.textContent=TAMPER?'Tampered':'ECDSA + SHA-256 Verified';i.parentNode.className=TAMPER?'bad':'ok'}catch(e){}}
+function ping(){var t0=performance.now();fetch('/api/health',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){$('#t-lat').textContent=Math.round(performance.now()-t0)+' ms';$('#t-sv').textContent=num(j.ledgerEntries)?j.ledgerEntries:0}).catch(function(){$('#t-lat').textContent='Offline';$('#t-sv').textContent='--'})}
+function teleInit(){if(!tvlGet().length)tvlPush();ping();setInterval(ping,15000);teleUpdate();setInterval(teleUpdate,4000);try{if(localStorage.getItem('psy_aud')==='1')$('#t-badge').hidden=false}catch(e){}new MutationObserver(function(){if($('#modal').hidden)$('#modal').classList.remove('so')}).observe($('#modal'),{attributes:true,attributeFilter:['hidden']})}
+function chartsHTML(){var s=tvlGet();if(!s.length)s=[{t:Date.now(),v:lockedNow()}];var W=320,Hh=130,P=24,mx=Math.max.apply(null,s.map(function(q){return q.v}).concat([1]));
+var pts=s.map(function(q,i){return [P+(s.length>1?i/(s.length-1):.5)*(W-2*P),Hh-P-(q.v/mx)*(Hh-2*P),q]});
+var d=pts.map(function(q,i){return (i?'L':'M')+q[0].toFixed(1)+' '+q[1].toFixed(1)}).join(' ');
+var dots=pts.map(function(q){return '<circle cx="'+q[0].toFixed(1)+'" cy="'+q[1].toFixed(1)+'" r="5" fill="#ffd86b" tabindex="0"><title>'+new Date(q[2].t).toISOString().slice(0,16).replace('T',' ')+' UTC: '+esc(q[2].v)+' Pi</title></circle>'}).join('');
+var tvl='<svg viewBox="0 0 '+W+' '+Hh+'" style="width:100%" role="img" aria-label="TVL"><line x1="'+P+'" y1="'+(Hh-P)+'" x2="'+(W-P)+'" y2="'+(Hh-P)+'" stroke="#3a3322"/><path d="'+d+'" fill="none" stroke="#f0cf6a" stroke-width="2"/>'+dots+'<text class="mono" x="'+P+'" y="14" fill="#9a917c" font-size="10">max '+mx+' Pi, '+s.length+' ledger points</text></svg>';
+var cats=['AI/DataLab Tasks','Web/Code','Translation','Design','Local Services'],cnt=cats.map(function(c){return S.bounties.filter(function(b){return b.cat===c}).length}),m=Math.max.apply(null,cnt.concat([1]));
+var bars=cats.map(function(c,i){var w=Math.round(cnt[i]/m*130);return '<text x="0" y="'+(15+i*26)+'" fill="#cfc6b0" font-size="11">'+esc(c)+'</text><rect x="120" y="'+(5+i*26)+'" width="'+w+'" height="14" rx="3" fill="#d9b24c"/><text class="mono" x="'+(126+w)+'" y="'+(16+i*26)+'" fill="#f0cf6a" font-size="11">'+cnt[i]+'</text>'}).join('');
+var cat='<svg viewBox="0 0 320 135" style="width:100%" role="img" aria-label="Categories">'+bars+'</svg>';
+var vd=S.escrows.filter(function(e){return e.st==='VERIFIED_RELEASED'}).length,dp=dealPts(),T=Math.min(1000,Math.round(100+120*S.creds.length+dp+(num(S.adj)?S.adj:0)+(S.cont||0))),eff=vd?Math.round(dp/(vd*50)*100)+'%':'n/a';
+var mg=[1,2,3,4,5,6,7,8].map(function(n,i){var v=50/Math.sqrt(n),hh=Math.round(v*1.2);return '<rect x="'+(8+i*38)+'" y="'+(70-hh)+'" width="28" height="'+hh+'" rx="3" fill="#d9b24c"/><text class="mono" x="'+(22+i*38)+'" y="84" text-anchor="middle" fill="#9a917c" font-size="10">n='+n+'</text><text class="mono" x="'+(22+i*38)+'" y="'+(66-hh)+'" text-anchor="middle" fill="#f0cf6a" font-size="10">'+Math.round(v)+'</text>'}).join('');
+var tr='<svg viewBox="0 0 320 20" style="width:100%" role="img" aria-label="Trust"><rect x="0" y="6" width="320" height="8" rx="4" fill="#2c2618"/><rect x="0" y="6" width="'+Math.round(T/1000*320)+'" height="8" rx="4" fill="#6fc79a"/></svg><p class="mono">Your trust T = '+T+' / 1000. Diversity efficiency: '+eff+'</p><div style="padding-top:26px"><svg viewBox="0 -20 320 112" style="width:100%;overflow:visible" role="img" aria-label="Marginal gain">'+mg+'</svg></div><small>Points earned by the nth deal with one counterparty (50 / sqrt(n)).</small>';
+return '<div class="card" style="padding:16px"><h3 class="gh">Total Value Locked over time (Pi)</h3>'+tvl+'</div><div class="card" style="padding:16px"><h3 class="gh">Bounties by category</h3>'+cat+'</div><div class="card" style="padding:16px"><h3 class="gh">Trust score and Sybil resistance</h3>'+tr+'</div><div class="card" style="padding:16px">'+feeHTML()+'</div>'}
+function abox(x,y,w,t){return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="34" rx="8" fill="#17141b" stroke="#b8922e"/><text x="'+(x+w/2)+'" y="'+(y+21)+'" text-anchor="middle" fill="#efe6d2" font-size="11">'+t+'</text>'}
+function aarr(a,b,c,d){return '<line x1="'+a+'" y1="'+b+'" x2="'+c+'" y2="'+d+'" stroke="#d9b24c" stroke-width="1.5" marker-end="url(#ah)"/>'}
+function archHTML(){function lb(x,y,w,t,c){return '<rect x="'+(x-w/2)+'" y="'+(y-10)+'" width="'+w+'" height="20" rx="4" fill="#131822"/><text x="'+x+'" y="'+(y+4)+'" text-anchor="middle" fill="'+c+'" font-size="10">'+t+'</text>'}
+var sv='<svg viewBox="0 0 340 340" style="width:100%" role="img" aria-label="State machine"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d9b24c"/></marker></defs>'+abox(85,8,170,'Buyer')+abox(85,68,170,'Escrow Vault (Pi locked)')+abox(85,128,170,'Review + SHA-256 proof check')+abox(10,226,140,'Seller payout')+abox(190,226,140,'Jury arbitration')+abox(190,290,140,'Jury resolved')+aarr(170,42,170,66)+aarr(170,102,170,126)+aarr(130,162,80,224)+aarr(210,162,260,224)+aarr(260,260,260,288)+lb(46,192,84,'proof accepted','#6fc79a')+lb(298,192,56,'dispute','#e07b72')+'</svg>';
+return '<div class="card"><h3 class="gh">State machine</h3>'+sv+'</div><div class="card"><h3 class="gh">Sybil-resistant trust score</h3><p class="fx" dir="ltr">T = min(1000, 100 + 120·C + Σ(50 / √n) + A)</p><p>C = unique skill credentials · n = deals with one counterparty · A = arbitration adjustment.</p></div><div class="card"><h3 class="gh">Escrow solvency</h3><p class="fx" dir="ltr">Solvency = (Locked_Pi / Committed_Escrow_Pi) × 100%</p><p>Locked_Pi = Pi held in escrow · Committed_Escrow_Pi = Pi owed across open deals.</p></div><div class="card"><h3 class="gh">Ledger hash chain</h3><p class="fx" dir="ltr">H_i = SHA256(H_{i-1} || payload_i || sig_ECDSA)</p><p>H_i = hash of block i · payload_i = event and state digest · sig_ECDSA = P-256 signature.</p></div><div class="card"><h3 class="gh">Why diminishing returns stop wash trading</h3><p>Four deals with one partner earn about 139 points (50 + 35 + 29 + 25). Four deals with four different partners earn 200. Trading with yourself in circles gets steadily less rewarding.</p></div><div class="card"><h3 class="gh">Security checklist</h3><p>&#10003; The app never asks for or stores wallet passphrases.</p><p>&#10003; Pi SDK v2: Pi.init, Pi.authenticate and Pi.createPayment with server approval and completion.</p><p>&#10003; The server recomputes SHA-256 hashes and verifies ECDSA P-256 signatures on synced ledger entries.</p><p>&#10003; Tamper-evident ledger. Escrow release is simulated until server-held escrow ships.</p></div>'}
+var JSTEPS=[{t:'hub',s:'#wb',m:'Step 1 of 5: Connect your wallet. Sandbox Demo works anywhere.'},{t:'skill',s:'#p-skill .card',m:'Step 2 of 5: Take the 60-second Proof-of-Skill check to earn a credential.'},{t:'hub',s:'#p-hub .card',m:'Step 3 of 5: Accept a bounty to lock Pi in escrow.'},{t:'escrow',s:'#p-escrow .card',f:1,m:'Step 4 of 5: Paste your work and submit its SHA-256 proof. Auto-fill adds sample text.'},{t:'trust',s:'#vs',m:'Step 5 of 5: Verify the signed chain, then run the tamper test.'}],jix=-1;
+function jshow(){$$('.spot').forEach(function(x){x.classList.remove('spot')});var p=$('#jm');if(jix<0||jix>=JSTEPS.length){p.style.display='none';return}var st=JSTEPS[jix];tab(st.t);var el=$(st.s)||$('#p-'+st.t);if(el){el.classList.add('spot');try{el.scrollIntoView({block:'center'})}catch(e){}}p.textContent='';p.appendChild(h('p',{t:st.m}));var r=h('div',{c:'row'});if(st.f)r.appendChild(h('button',{'data-act':'jfill',t:'Auto-fill sample'}));if(jix!==1)r.appendChild(h('button',{'data-act':'jrun',t:'Run this step'}));r.appendChild(h('button',{'data-act':'jnext',c:'gold',t:jix===JSTEPS.length-1?'Finish':'Next'}));r.appendChild(h('button',{'data-act':'jexit',t:'Exit'}));p.appendChild(r);p.style.display='block'}
+var LG={judges:['For Pi Next Judges',['Mainnet alignment: Pi sign-in and Pi payments use the official Pi SDK, with approval and completion handled by a payment server. Fees are shown before you pay (0.1 Pi treasury fee at posting, 0.5% protocol treasury fee, min 0.01 Pi). Privacy Policy, Terms of Service and Pi Trademark Notice are in the footer. The app runs as a Sandbox Demo until the payment server is configured.','Pi utility: Pioneers have time and skills but no trusted way to prove them or get paid fairly across borders. PiSkill links a 60-second Proof-of-Skill check, escrowed Pi bounties and a portable trust passport, and every payment stays on Pi.','Technical completeness: deliverables get SHA-256 work proofs; every state change is appended to a hash-chained ledger signed with ECDSA P-256 in your browser; one tap verifies the whole chain and a tamper test shows it catching edits. Milestone payments (M1 deposit, M2 delivery) and arbitration are included.','Innovation and uniqueness: the trust score rewards variety of partners over repeat deals with one partner, which makes fake-account reputation farming much harder than a simple star rating.','UI, UX and accessibility: built for phones, with large touch targets, keyboard focus rings, reduced-motion support, a 90-second guided tour, and English, Arabic (right-to-left) and Kurdish.','Long-term value: server-held escrow release, signed identities tied to Pi accounts, community verifiers for credentials and more local languages. Honest limit: in demo mode escrow is simulated on your device and no real Pi moves.']],privacy:['Privacy Policy',['PiSkill Syndicate keeps your trust data, credentials, deals, audit log and language choice in your own browser storage. When the app server is running it also stores validated escrow records, credential hashes and signed ledger entries (digests of your work, never the work itself) and does not sell or share them.','Inside Pi Browser, your Pi username, payment permission and wallet address are read through Pi Network authentication to label your activity and sign you in. The server confirms your access token with Pi and issues a signed session token that expires after 12 hours. Backups you download stay on your device. Reset local data in the Trust tab erases it from this browser.','The app uses a Content Security Policy and shows user text and shared-link data as plain text. A link you share contains only the bounty or passport you choose, plus a checksum, and anyone who has the link can read it.']],
+terms:['Terms of Service',['Bounties are agreements between pioneers. In demo mode, escrow is simulated on your device and no real Pi moves. Inside Pi Browser, payments go through the Pi SDK, and the app server approves and completes each payment through the Pi Platform API.','Escrow states follow a fixed order, and the hash-chained audit log makes edits to records on this device detectable, but it cannot stop someone who rewrites the whole local record. Credentials show a quiz result saved on your device and are not a professional certification. Do not post illegal, deceptive or harmful work. Follow Pi Network rules and use the app at your own risk.']],
+paper:['Protocol & Whitepaper',['Problem: pioneers have time and skills but no trusted way to prove them or to be paid fairly across borders, and fake accounts can inflate reputation. PiSkill is an escrow and credential layer for digital work and neighborhood commerce that needs no intermediary.','Mechanism: a bounty poster pays a 0.1 Pi listing fee and locks the reward as one payment or as two 50/50 milestones. The worker submits a SHA-256 proof, the buyer reviews, and Pi is released. Disputes go to a five-juror vote. Trust T = min(1000, 100 + 120·C + Σ(50 / √n) + A), where C is unique skill credentials, n counts deals with the same counterparty, and A is the arbitration adjustment.','Proof 1, diminishing returns: let g(n) = 50 / sqrt(n) be the points paid for the nth released deal with one counterparty. Since 1/sqrt(x) is decreasing, the sum of g(1..N) is at most 50 * (2*sqrt(N) - 1) = 100*sqrt(N) - 50. To earn P points from one partner you therefore need at least ((P + 50) / 100)^2 deals: 13 deals for 300 points, 31 for 500. The cost of reputation grows with the square of the reputation sought.','Proof 2, wash trading is a net loss: every deal pays at least the 0.1 Pi listing fee plus a 0.5 percent protocol treasury fee (minimum 0.01 Pi), so at least c = 0.11 Pi leaves the ring per deal. Farming P points through one partner costs at least c * ((P + 50) / 100)^2 Pi, which is quadratic in P. Spreading the ring over k partners cuts the deals needed by a factor of about k, but each extra partner must be a separate Pi account, and Pi account verification is what prices that in. PiSkill does not verify identity itself.','Proof 3, fake reviews: trust points come only from deals that reached VERIFIED_RELEASED, which need a locked Pi payment and a SHA-256 proof receipt. There is no free star rating to spam. A fake-review ring pays the same fees on the same diminishing curve as a wash-trading ring, and credentials are capped at one per skill, so C adds at most 480 points.','Incentive check: 4 deals with 1 partner earn about 139 points (50 + 35.4 + 28.9 + 25). 4 deals with 4 partners earn 200 for the same fees. Serving many clients is the better strategy for an honest worker and the worse one for a ring.','Solvency ratio: Solvency = (Locked_Pi / Committed_Escrow_Pi) × 100%. A single-release deal locks its full reward on accept. A split deal locks M1 first, so it reads 50 percent until M2 is paid at release. The figure is computed from the escrows on this device.','Cryptographic security model: every state change is appended to a hash-chained ledger and signed with an ECDSA P-256 key in your browser, and deliverables are hashed with SHA-256. The server re-verifies synced entries and issues HMAC-SHA256 receipts. Verification is tamper-evident, not tamper-proof, and Pi payment approval needs the payment server.','Limits: these bounds assume one Pi account per person. Skill checks are graded in the browser, so credentials are self-attested until server-side grading ships. Demo-mode trust points are not on-chain and are not a guarantee.','Roadmap: server-held escrow release, signed identities tied to Pi accounts, server-graded credentials with community verifiers, and more local languages.']],
+tm:['Pi Trademark Notice',['PiSkill Syndicate is an independent community application built for the Pi Ecosystem. Pi, Pi Network and the Pi logo are trademarks of their respective owners.','This app is not endorsed by or affiliated with the Pi Core Team. All graphics here are original. Payment calls use the Pi SDK inside Pi Browser.']]};
+var KP=null,SRV=false;
+function hx(a){return Array.prototype.map.call(new Uint8Array(a),function(x){return x.toString(16).padStart(2,'0')}).join('')}
+async function signE(e){try{if(!KP){KP=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']);KP.jwk=await crypto.subtle.exportKey('jwk',KP.publicKey)}
+e.g=hx(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},KP.privateKey,new TextEncoder().encode(e.hash)));e.k={kty:KP.jwk.kty,crv:KP.jwk.crv,x:KP.jwk.x,y:KP.jwk.y}}catch(x){}}
+async function vsig(e){try{var k=await crypto.subtle.importKey('jwk',{kty:e.k.kty,crv:e.k.crv,x:e.k.x,y:e.k.y,ext:true},{name:'ECDSA',namedCurve:'P-256'},false,['verify']),b=new Uint8Array((e.g.match(/../g)||[]).map(function(x){return parseInt(x,16)}));return await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},k,b,new TextEncoder().encode(e.hash))}catch(x){return false}}
+async function signMsg(m){if(!KP){KP=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']);KP.jwk=await crypto.subtle.exportKey('jwk',KP.publicKey)}
+var g=hx(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},KP.privateKey,new TextEncoder().encode(m)));return {g:g,k:{kty:KP.jwk.kty,crv:KP.jwk.crv,x:KP.jwk.x,y:KP.jwk.y}}}
+async function certify(kind,data){if(!SRVUP)throw new Error('server');var c=await tmo(api('/api/trust/verify',{kind:kind,data:data,token:S.token||'',nonce:nonce()+nonce()}),8000),m='CERT|'+c.digest,sg=await signMsg(m),root=await merkle(S.log.map(function(e){return e.hash}));
+return {format:'piskill-dual-signed-certificate/1',ledger:{height:S.log.length,merkleRoot:root},certificate:c,serverSignature:{alg:'HMAC-SHA256',value:c.hmac,check:'POST /api/trust/verify with mode "verify"'},clientSignature:{alg:'ECDSA-P256-SHA256',message:m,signature:sg.g,publicKey:sg.k}}}
+function dlJSON(name,o){try{var u=URL.createObjectURL(new Blob([JSON.stringify(o,null,2)],{type:'application/json'}));var a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(u)},1500)}catch(e){toast('Backup failed')}}
+function alertsToggle(){try{localStorage.setItem('psy_alert',alertsOn()?'0':'1')}catch(e){}}
+function buildSheet(){var t=calc(),us={};S.creds.forEach(function(c){us[c.skill]=1});var sk=Object.keys(us),bd=Object.keys(BADGES).filter(function(k){return S.badges.indexOf(k)>-1}),al=alertsOn();
+put('#shx',[h('div',{c:'card pass'},[h('h3',{t:'@'+me()}),h('div',{c:'row'},[h('span',{c:'chip live',t:'Trust '+t+'/1000'}),h('span',{c:'chip'+(S.verified?' live':''),t:S.verified?'Pi verified':(S.demo?'Sandbox Demo':'Unverified')})])]),
+h('h3',{c:'gh',t:'Wallet address'}),h('div',{c:'hash',t:S.wallet||'Not shared (Sandbox Demo or wallet_address not granted)'}),
+h('h3',{c:'gh',t:'Verified skill badges'}),h('div',{c:'row'},(sk.length||bd.length)?sk.map(function(k){return h('span',{c:'chip live',t:k})}).concat(bd.map(function(k){return h('span',{c:'chip live',title:BADGES[k][1],t:BADGES[k][0]})})):[h('small',{t:'No badges yet'})]),
+h('h3',{c:'gh',t:'Language'}),h('div',{c:'lg',role:'group','aria-label':'Language'},['en','ar','ku'].map(function(l){return h('button',{'data-act':'lang','data-l':l,c:LANG===l?'on':'',t:l.toUpperCase()})})),
+h('h3',{c:'gh',t:'Sound & alerts'}),h('div',{c:'row'},[h('button',{role:'switch','aria-checked':String(al),'data-act':'alerts',c:al?'on':'',t:al?'Sound & alerts on':'Sound & alerts off'})]),
+h('div',{c:'row'},[h('button',{c:'gold','data-act':'backup',t:'Download Trust Passport (JSON)'}),h('button',{'data-act':'signout',t:'Disconnect'})])])}
+function feeHTML(){var R=10,f1=fee(R),a=r2(R/2),fa=fee(a),fb=fee(R-a);return '<h3 class="gh">Escrow fee math</h3><p>Protocol treasury fee: 0.5% of each payment (minimum 0.01 Pi), plus a 0.1 Pi listing fee when a bounty is posted. Every fee is paid in Pi. No other token is used.</p><div class="fx" dir="ltr">fee = max(0.01, 0.5% x payment)</div><p class="hash">Example, 10 Pi reward: single payment fee '+f1+' Pi, worker nets '+r2(R-f1)+' Pi | split 50/50: M1 '+a+' Pi (fee '+fa+') + M2 '+r2(R-a)+' Pi (fee '+fb+'), worker nets '+r2(R-fa-fb)+' Pi.</p><p>Split milestone protection: the 50% deposit locks at accept and the final 50% is paid only at release, so neither side carries the full amount at risk. Fees fund the protocol treasury and keep wash trading a net loss.</p>'}
+function renderFee(){var f=$('#fm');if(f)f.innerHTML=feeHTML()}
+var CAP=60;
+function today(){return new Date().toISOString().slice(0,10)}
+function yest(){return new Date(Date.now()-864e5).toISOString().slice(0,10)}
+function renderCheckin(){var done=S.lastDay===today(),ba={c:'gold','data-act':'checkin',t:done?'Checked in today':'Check in (+5 Trust Continuity)'};if(done)ba.disabled='';
+put('#ci',[h('h3',{t:'Daily Pioneer Check-In'}),h('p',{t:'Check in once a day for +5 Trust Continuity points (capped at '+CAP+'). Continuity is added to the adjustment term A. Vouch for up to 5 Pioneers in your Security Circle: vouches earn no points, so they cannot be farmed.'}),
+h('div',{c:'row'},[h('span',{c:'chip live',t:'Streak '+S.streak+' day(s)'}),h('span',{c:'chip',t:'Continuity '+(S.cont||0)+'/'+CAP})]),
+h('div',{c:'row'},[h('button',ba)]),
+h('input',{id:'vn',maxlength:'40',placeholder:'Pioneer username to vouch','aria-label':'Pioneer username to vouch',autocomplete:'off'}),
+h('div',{c:'row'},S.circle.map(function(n){return h('span',{c:'chip live',t:'@'+n})})),
+h('div',{c:'row'},[h('button',{'data-act':'vouch',t:'Vouch'}),h('button',{c:'gold','data-act':'proofcard',t:'Share Proof Card'})])])}
+var AC=null;function chime(){if(!alertsOn())return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();var o=AC.createOscillator(),g=AC.createGain();o.frequency.value=880;g.gain.value=.05;o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+.12)}catch(e){}}
+var FEE=0.005,RL={inspect:400,simTamper:5000,share:1500,sharePass:1500,shareCred:1500,certCred:1500,certProof:1500,lang:300},LANG='en',ORIG=new WeakMap(),pend=false;
+function r2(x){return Math.round(x*100)/100}
+function fee(x){return Math.max(0.01,r2(x*FEE))}
+function lock(k){if(busy[k]>Date.now())return false;busy[k]=Date.now()+20000;return true}
+function unlock(k){delete busy[k]}
+function row(l,v){return h('div',{c:'q'},[h('small',{t:l}),h('div',{c:'hash',t:String(v)})])}
+function enc(s){var b=new TextEncoder().encode(s),r='';for(var i=0;i<b.length;i++)r+=String.fromCharCode(b[i]);return btoa(r).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function dec(p){p=p.replace(/-/g,'+').replace(/_/g,'/');while(p.length%4)p+='=';var r=atob(p),b=new Uint8Array(r.length);for(var i=0;i<r.length;i++)b[i]=r.charCodeAt(i);return new TextDecoder('utf-8',{fatal:true}).decode(b)}
+async function mkLink(kind,o){var p=enc(JSON.stringify(o)),c=await sha(kind+'|'+p);return location.href.split('#')[0]+'#'+kind+'='+p+'&c='+c}
+function strOK(s,n){return typeof s==='string'&&s.length<=n&&cl(s,n)===s}
+async function readHash(){var m=/^#(bounty|passport)=([A-Za-z0-9_-]{1,4000})&c=([a-f0-9]{64})$/.exec(location.hash),B=$('#ban');if(!m)return;
+var k=m[1],ok=(await sha(k+'|'+m[2]))===m[3],o=null,msg=ok?'':'Checksum mismatch: this link was altered, so its contents are hidden.',kids;
+if(ok){try{o=JSON.parse(dec(m[2]))}catch(e){o=null}}
+if(ok&&k==='bounty'){ok=!!o&&strOK(o.id,40)&&ID.test(o.id)&&CATS.indexOf(o.cat)>-1&&(o.scope==='global'||o.scope==='local')&&strOK(o.title,80)&&o.title.length>=4&&strOK(o.desc,240)&&strOK(o.by,40)&&num(o.reward)&&o.reward>=0.5&&o.reward<=1000&&FL.indexOf(o.st)>-1;if(!ok)msg='Invalid contract data.'}
+else if(ok){var pi=!!o&&Array.isArray(o.i)&&o.i.length<=100&&o.i.every(function(x){return /^[a-f0-9]{12}$/.test(x)});
+ok=pi&&(o.r===undefined||(typeof o.r==='string'&&/^[a-f0-9]{8}$/.test(o.r)))&&strOK(o.u,40)&&o.u.length>0&&Number.isInteger(o.t)&&o.t>=0&&o.t<=1000&&Number.isInteger(o.d)&&o.d>=0&&o.d<=100&&/^[a-f0-9]{64}$/.test(o.ph);
+if(ok)ok=(await sha('PASSPORT|'+o.u+'|'+o.t+'|'+o.i.join(',')))===o.ph;if(!ok)msg='Passport hash does not match its data.'}
+kids=[h('div',{c:'row sp'},[h('h3',{t:ok?(k==='bounty'?'Shared Contract':'Verified Passport'):'Invalid shared link'}),h('span',{c:'chip'+(ok?' live':''),t:ok?'Checksum matches':'Rejected'})])];
+if(ok&&k==='bounty'){kids.push(h('div',{c:'row'},[h('span',{c:'chip'},[ico(o.cat),document.createTextNode(o.cat)]),h('span',{c:'chip',t:o.scope==='local'?'Local':'Global'}),h('span',{c:'chip',t:o.st})]),h('h3',{t:o.title}),h('p',{t:o.desc}),h('div',{c:'row sp'},[h('span',{c:'amt',t:o.reward+' Pi'}),h('small',{t:'by @'+o.by})]));
+if(o.sp===1){var a=r2(o.reward/2),b2=r2(o.reward-a);kids.push(h('div',{c:'hash',t:'M1 '+a+' Pi (fee '+fee(a)+') | M2 '+b2+' Pi (fee '+fee(b2)+')'}))}}
+else if(ok)kids.push(h('p',{},[h('b',{t:'@'+o.u}),document.createTextNode(' - Trust '+o.t+'/1000'),h('br'),document.createTextNode(o.i.length+' credential(s), '+o.d+' completed deal(s)')]),h('div',{c:'hash',t:'Passport hash re-derived: '+o.ph}));
+else kids.push(h('p',{c:'bad',t:msg}));
+kids.push(ok?h('small',{t:'The checksum shows this data was not changed after sharing. It does not prove who created it.'}):null,h('div',{c:'hash',t:'Link checksum: '+m[3]}),h('div',{c:'row'},[h('button',{c:'gold','data-act':'dismiss',t:'Dismiss'})]));
+if(ok&&k==='passport'&&o.r){kids.push(h('small',{t:'Referral code '+o.r}));
+if(!S.refBy&&o.u!==me()){S.refBy=o.r;save();addLog('Referral recorded from code '+o.r);try{if(SRVUP)api('/api/referral/hit',{code:o.r}).catch(function(){})}catch(x){}}}
+B.className='card pass'+(ok?'':' badb');put('#ban',kids);B.hidden=false;tab('hub')}
+function pill(){var ok=INPI&&!!window.Pi,p=$('#sdk');p.textContent=ok?'Pi Browser Ready':'Sandbox Demo';p.className='chip'+(ok?' live':'')}
+function fprev(){var r=r2(parseFloat($('#nr').value)),el=$('#fp');if(!num(r)||r<0.5||r>1000){el.textContent='Fees: 0.1 Pi ecosystem treasury fee at posting, plus a 0.5% protocol treasury fee per payment (min 0.01 Pi), demo estimate.';return}
+if($('#npm').value==='split'){var a=r2(r/2),b=r2(r-a);el.textContent='M1 deposit lock '+a+' Pi (fee '+fee(a)+') | M2 final delivery '+b+' Pi (fee '+fee(b)+') | Worker nets '+r2(r-fee(a)-fee(b))+' Pi | Treasury fee 0.1 Pi'}
+else el.textContent='Single payment '+r+' Pi (fee '+fee(r)+') | Worker nets '+r2(r-fee(r))+' Pi | Treasury fee 0.1 Pi'}
+var IC={'All':'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z','AI/DataLab Tasks':'M7 7h10v10H7zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4','Translation':'M3 5h8M7 3v2M5 9c1.5 3 3.5 5 6 6M10 9c-1 3-3 5-6 6M13 20l4-9 4 9M14.5 17h5','Web/Code':'M8 8l-5 4 5 4M16 8l5 4-5 4M14 5l-4 14','Design':'M12 3a9 9 0 100 18c1.5 0 2-1 1.5-2s0-2 1.5-2h2a3 3 0 003-3c0-6-4-11-8-11zM8 11h.01M12 7h.01M16 10h.01','Local Services':'M12 21s-7-6-7-11a7 7 0 0114 0c0 5-7 11-7 11zM12 7.5a2.5 2.5 0 110 5 2.5 2.5 0 010-5z'};
+function ico(k){var N='http://www.w3.org/2000/svg',v=document.createElementNS(N,'svg');v.setAttribute('viewBox','0 0 24 24');v.setAttribute('class','ic');v.setAttribute('aria-hidden','true');if(Object.prototype.hasOwnProperty.call(IC,k)){var p=document.createElementNS(N,'path');p.setAttribute('d',IC[k]);v.appendChild(p)}return v}
+var DICT={ar:{'Prove skills. Lock Pi. Deal fairly.':'أثبت مهاراتك. اقفل Pi. تعاملْ بإنصاف.','Reviewer tour: 90 seconds':'جولة المراجع: 90 ثانية','Hide':'إخفاء','Connect your wallet (Sandbox Demo works anywhere).':'اربط محفظتك (الوضع التجريبي يعمل في أي مكان).','Skills tab: pass a 60-second check.':'تبويب المهارات: اجتز اختبار الـ60 ثانية.','Bounties tab: accept a bounty to lock Pi.':'تبويب المهام: اقبل مهمة لقفل Pi.','Escrow tab: paste your work and submit its SHA-256 proof.':'تبويب الضمان: الصق عملك وقدّم إثبات SHA-256.','Trust tab: verify the signed chain, then run the tamper test.':'تبويب الثقة: تحقق من السلسلة الموقّعة ثم شغّل اختبار العبث.','Single payment':'دفعة واحدة','Split escrow: 50% deposit + 50% final':'ضمان مقسّم: 50% عربون + 50% عند التسليم','AI Data Evaluation':'تقييم بيانات الذكاء الاصطناعي','Smart Contracts':'العقود الذكية','Global Translation':'الترجمة العالمية','Local Commerce':'التجارة المحلية','Each new skill adds 120 trust points.':'كل مهارة جديدة تضيف 120 نقطة ثقة.','Every deal follows fixed states. Pi moves only on a valid, current transition.':'تمر كل صفقة بحالات ثابتة، ولا يتحرك Pi إلا عبر انتقال صالح وحالي.','Delivery window':'مهلة التسليم','Pioneer Trust & Audit Ledger':'ثقة الرواد وسجل التدقيق','How verification works':'آلية التحقق','Simulate Tamper Attack':'محاكاة هجوم عبث','Tap any entry to inspect its SHA-256 block.':'اضغط أي إدخال لفحص كتلة SHA-256 الخاصة به.','Live figures from the contracts on this device. Sandbox mode uses test Pi.':'أرقام مباشرة من العقود على هذا الجهاز. الوضع التجريبي يستخدم Pi اختبارية.','No credentials yet. Take a 60-second check to earn your first.':'لا توجد شهادات بعد. أجرِ اختبار الـ60 ثانية لتحصل على أولاها.','Sandbox / Testnet Mode.':'وضع الاختبار / الشبكة التجريبية.','Demo Pioneer wallet connected':'تم ربط محفظة المستخدم التجريبي','Pi locked in escrow':'تم قفل Pi في الضمان','Proof submitted. SHA-256 receipt created.':'تم تقديم الإثبات وإنشاء إيصال SHA-256','Your bounty is live':'مهمتك منشورة الآن','Arbitration complete':'اكتمل التحكيم','This deal has already moved on':'انتقلت هذه الصفقة إلى مرحلة أخرى','Paste your deliverable first so it can be hashed':'الصق عملك أولاً ليتم حساب تجزئته','Payment cancelled':'أُلغيت الدفعة','Sample proof text added':'تمت إضافة نص إثبات تجريبي','Buyer review started':'بدأت مراجعة المشتري','Time is up':'انتهى الوقت','Payout sent to the worker':'تم إرسال المبلغ إلى العامل','Payout could not be completed':'تعذّر إتمام الدفع للعامل','Credential saved':'تم حفظ الشهادة','Dispute opened':'تم فتح النزاع','Bounty is no longer open':'لم تعد المهمة متاحة','Well done! Your credential is saved below.':'أحسنت! شهادتك محفوظة أدناه.','Almost there. You need 2 of 3 correct. You can try again.':'اقتربت. تحتاج إلى إجابتين صحيحتين من 3. يمكنك المحاولة مجددًا.','Score each reply 1-5 with the supplied rubric and flag any invented sources.':'قيّم كل رد من 1 إلى 5 وفق المعيار المرفق وأبلِغ عن أي مصادر مختلقة.','About 1,200 words. Keep glossary terms consistent and follow the layout notes.':'نحو 1,200 كلمة. حافظ على اتساق المصطلحات واتبع ملاحظات التنسيق.','The cart button overflows on 360px screens. Deliver a patched HTML/CSS file.':'زر السلة يتجاوز حدوده على شاشات 360px. سلّم ملف HTML/CSS مُصلحًا.','Print-ready sign plus one A4 menu. Warm colors, bilingual text.':'لافتة جاهزة للطباعة وقائمة طعام بحجم A4. ألوان دافئة ونص ثنائي اللغة.','Same-day delivery. Send a photo of each handoff as proof.':'توصيل في اليوم نفسه. أرسل صورة لكل تسليم كإثبات.','Two one-hour sessions this week, in person or by video call.':'جلستان مدة كل منهما ساعة هذا الأسبوع، حضوريًا أو عبر مكالمة فيديو.','No badges earned yet — pass a 60s skill check or complete Judge Mode':'لم تكسب أي شارة بعد — اجتز اختبار المهارة (60 ث) أو أكمل وضع التحكيم','Live Economy':'الاقتصاد المباشر','Pi locked now':'Pi المقفل الآن','Active bounties':'المهام النشطة','Completed contracts':'العقود المكتملة','Escrow Vault':'خزنة الضمان','Proof-of-Skill Verifier':'التحقق من المهارة','Your credentials':'شهاداتك','Transparency audit log':'سجل التدقيق الشفاف','Trust Passport':'جواز الثقة','PROOF_SUBMITTED':'تم تقديم الإثبات','BUYER_REVIEW':'مراجعة المشتري','VERIFIED_RELEASED':'تم التحرير','JURY_RESOLVED':'حسمته الهيئة','PiSkill Syndicate is an independent community app.':'PiSkill Syndicate تطبيق مجتمعي مستقل.','Rate 200 chatbot answers for factual accuracy':'تقييم 200 إجابة لروبوت محادثة من حيث الدقة','Translate dApp onboarding from English to Arabic':'ترجمة واجهة بدء استخدام تطبيق لامركزي من الإنجليزية إلى العربية','Fix mobile layout bug on a merchant page':'إصلاح خلل تخطيط الجوال في صفحة تاجر','Shop sign and menu for a neighborhood bakery':'لافتة وقائمة طعام لمخبز في الحي','Deliver 10 parcels across the district':'توصيل 10 طرود داخل المنطقة','Weekly math tutoring for a grade 9 student':'دروس رياضيات أسبوعية لطالب في الصف التاسع','Escrow solvency':'ملاءة الضمان','Ledger hash chain':'سلسلة تجزئة السجل','Start Buyer Review':'بدء مراجعة المشتري','Approve & Release Pi':'وافق وحرر Pi','Peer Jury Vote':'تصويت هيئة الأقران','API Latency':'زمن الاستجابة','Ledger Block Height':'ارتفاع كتلة السجل','Escrow Solvency':'ملاءة الضمان','Cryptographic Integrity':'السلامة التشفيرية','ECDSA + SHA-256 Verified':'ECDSA + SHA-256 موثّق','1-Click Sample Proof':'إثبات تجريبي بنقرة','API latency':'زمن الاستجابة','Ledger height':'ارتفاع السجل','Solvency':'الملاءة','Integrity':'السلامة','Server-verified':'موثّق بالخادم','Verified':'موثّق','Tampered':'تم العبث','Offline':'غير متصل','Receipt':'إيصال','Copy':'نسخ','Copied':'تم النسخ','Protocol Metrics':'مقاييس البروتوكول','Protocol Architecture':'بنية البروتوكول','Start Judge Mode':'ابدأ وضع التحكيم','Next':'التالي','Finish':'إنهاء','Auto-fill sample':'تعبئة تلقائية','Exit':'خروج','Protocol Auditor':'مدقق البروتوكول','Total Value Locked over time (Pi)':'القيمة المقفلة عبر الزمن (Pi)','Bounties by category':'المهام حسب الفئة','Trust score and Sybil resistance':'درجة الثقة ومقاومة هجمات Sybil','State machine':'آلة الحالات','Security checklist':'قائمة الأمان','Protocol & Whitepaper':'البروتوكول والورقة البيضاء','For Pi Next Judges':'للجنة التحكيم','Bounties':'المهام','Skills':'المهارات','Escrow':'الضمان','Trust':'الثقة','Connect Pi Wallet':'ربط محفظة Pi','Pi Browser Ready':'متصفح Pi جاهز','Sandbox Demo':'وضع تجريبي','All':'الكل','Global commerce':'التجارة العالمية','Local commerce':'التجارة المحلية','AI/DataLab Tasks':'مهام الذكاء الاصطناعي والبيانات','Translation':'الترجمة','Web/Code':'الويب والبرمجة','Design':'التصميم','Local Services':'خدمات محلية','+ Post a Bounty':'+ نشر مهمة جديدة','Close Post Form':'إغلاق النموذج','Post Bounty (0.1 Pi fee)':'نشر المهمة (رسوم 0.1 Pi)','Accept & Lock Pi':'قبول وقفل Pi','Viral Share':'مشاركة','Pi locked':'Pi مقفل','OPEN':'مفتوح','PI_LOCKED':'مقفل','DISPUTE_OPEN':'نزاع','Global':'عالمي','Local':'محلي','Start my 60-second check':'ابدأ التقييم (60 ث)','Submit Proof (SHA-256)':'تقديم الإثبات (SHA-256)','Verify & Release Pi':'تحقق وحرر Pi','Pay M2 & Release Pi':'ادفع الدفعة 2 وحرر Pi','Open Dispute':'فتح نزاع','Run Arbitration':'بدء التحكيم','Copy Invite & Passport for Fireside Forum':'نسخ الدعوة وجواز الثقة لمنتدى Fireside','Download JSON backup':'تنزيل نسخة JSON','Verify Cryptographic Chain':'تحقق من سلسلة التجزئة','Reset local data':'مسح البيانات المحلية','Privacy Policy':'سياسة الخصوصية','Terms of Service':'شروط الخدمة','Pi Trademark Notice':'إشعار العلامة التجارية Pi','Close':'إغلاق','Shared Contract':'عقد مشارك','Verified Passport':'جواز موثّق','Dismiss':'إخفاء','Search bounties':'ابحث عن المهام','Share Trust Passport to Fireside Forum':'شارك جواز الثقة في منتدى Fireside','Peer Jury Arbitration':'تحكيم هيئة الأقران','Release to worker':'تحرير Pi للعامل','Split 50/50':'تقسيم 50/50','Refund poster':'استرداد للناشر','Badge unlocked':'تم فتح شارة جديدة','Continue':'متابعة','Your badges':'شاراتك','Fireside Forum post':'منشور منتدى Fireside','Skill credentials':'شهادات المهارات','Escrow progress':'تقدم الضمان'},
+ku:{'Prove skills. Lock Pi. Deal fairly.':'لێهاتوویی بسەلمێنە. Pi قفڵ بکە. بە دادپەروەری مامەڵە بکە.','Reviewer tour: 90 seconds':'گەشتی پێداچووەر: ٩٠ چرکە','Hide':'شاردنەوە','Connect your wallet (Sandbox Demo works anywhere).':'جزدانەکەت گرێبدە (دۆخی تاقیکردنەوە لە هەموو شوێنێک کار دەکات).','Skills tab: pass a 60-second check.':'بەشی لێهاتوویی: تاقیکردنەوەی ٦٠ چرکەیی تێپەڕێنە.','Bounties tab: accept a bounty to lock Pi.':'بەشی ئەرکەکان: ئەرکێک قبوڵ بکە بۆ قفڵکردنی Pi.','Escrow tab: paste your work and submit its SHA-256 proof.':'بەشی ئەمانەت: کارەکەت بلکێنە و بەڵگەی SHA-256 بنێرە.','Trust tab: verify the signed chain, then run the tamper test.':'بەشی متمانە: زنجیرە واژۆکراوەکە بپشکنە، پاشان تاقیکردنەوەی دەستکاری بکە.','Single payment':'پارەدانی یەکجار','Split escrow: 50% deposit + 50% final':'ئەمانەتی دابەشکراو: ٥٠٪ بیعانە + ٥٠٪ کۆتایی','AI Data Evaluation':'هەڵسەنگاندنی داتای زیرەکی دەستکرد','Smart Contracts':'گرێبەستی زیرەک','Global Translation':'وەرگێڕانی جیهانی','Local Commerce':'بازرگانی ناوخۆیی','Each new skill adds 120 trust points.':'هەر لێهاتوویییەکی نوێ ١٢٠ خاڵی متمانە زیاد دەکات.','Every deal follows fixed states. Pi moves only on a valid, current transition.':'هەر مامەڵەیەک چەند دۆخێکی چەسپاو دەبڕێت و Pi تەنیا بە گوازتنەوەیەکی دروست دەجوڵێت.','Delivery window':'کاتی گەیاندن','Pioneer Trust & Audit Ledger':'متمانەی پێشەنگەکان و تۆماری پشکنین','How verification works':'پشتڕاستکردنەوە چۆن کار دەکات','Simulate Tamper Attack':'نموونەکردنی هێرشی دەستکاری','Tap any entry to inspect its SHA-256 block.':'پەنجە بە هەر تۆمارێکدا بنێ بۆ پشکنینی بلۆکی SHA-256.','Live figures from the contracts on this device. Sandbox mode uses test Pi.':'ژمارەی زیندوو لە گرێبەستەکانی ئەم ئامێرە. دۆخی تاقیکردنەوە Pi ی تاقیکاری بەکاردێنێت.','No credentials yet. Take a 60-second check to earn your first.':'هێشتا بڕوانامەت نییە. تاقیکردنەوەی ٦٠ چرکەیی بکە بۆ یەکەمیان.','Sandbox / Testnet Mode.':'دۆخی تاقیکردنەوە / تۆڕی تاقیکاری.','Demo Pioneer wallet connected':'جزدانی بەکارهێنەری تاقیکاری گرێدرا','Pi locked in escrow':'Pi لە ئەمانەتدا قفڵکرا','Proof submitted. SHA-256 receipt created.':'بەڵگە نێردرا و پسوولەی SHA-256 دروستکرا','Your bounty is live':'ئەرکەکەت ئێستا بڵاوکراوەتەوە','Arbitration complete':'دادوەری تەواو بوو','This deal has already moved on':'ئەم مامەڵەیە پێشتر چووەتە قۆناغێکی دیکە','Paste your deliverable first so it can be hashed':'سەرەتا کارەکەت بلکێنە تا هاشەکەی بژمێردرێت','Payment cancelled':'پارەدان هەڵوەشێنرایەوە','Sample proof text added':'دەقی بەڵگەی نموونە زیادکرا','Buyer review started':'پێداچوونەوەی کڕیار دەستی پێکرد','Time is up':'کات تەواو بوو','Payout sent to the worker':'پارەکە بۆ کارکەر نێردرا','Payout could not be completed':'پارەدان بۆ کارکەر تەواو نەبوو','Credential saved':'بڕوانامە پاشەکەوتکرا','Dispute opened':'ناکۆکی کرایەوە','Bounty is no longer open':'ئەم ئەرکە چیتر کراوە نییە','Well done! Your credential is saved below.':'ئافەرین! بڕوانامەکەت لە خوارەوە پاشەکەوتکراوە.','Almost there. You need 2 of 3 correct. You can try again.':'نزیک بووی. پێویستە ٢ لە ٣ وەڵام دروست بن. دەتوانیت دووبارە هەوڵ بدەیتەوە.','Score each reply 1-5 with the supplied rubric and flag any invented sources.':'نمرە بە هەر وەڵامێک بدە لە ١ تا ٥ بەپێی پێوەرەکە و سەرچاوە دروستکراوەکان ڕابگەیەنە.','About 1,200 words. Keep glossary terms consistent and follow the layout notes.':'نزیکەی ١٢٠٠ وشە. وشەکانی فەرهەنگ یەکسان بهێڵەرەوە و تێبینییەکانی ڕێکخستن بەکاربهێنە.','The cart button overflows on 360px screens. Deliver a patched HTML/CSS file.':'دوگمەی سەبەتە لەسەر شاشەی ٣٦٠px لە سنوور دەردەچێت. فایلی HTML/CSS ی چاککراو بنێرە.','Print-ready sign plus one A4 menu. Warm colors, bilingual text.':'تابلۆی ئامادەی چاپ و مینیوی A4. ڕەنگی گەرم و دەقی دوو زمانی.','Same-day delivery. Send a photo of each handoff as proof.':'گەیاندن لە هەمان ڕۆژدا. وێنەی هەر وەرگرتنێک وەک بەڵگە بنێرە.','Two one-hour sessions this week, in person or by video call.':'دوو وانەی یەک کاتژمێری لەم هەفتەیەدا، بە ئامادەبوون یان بانگی ڤیدیۆ.','No badges earned yet — pass a 60s skill check or complete Judge Mode':'هێشتا هیچ نیشانەیەکت بەدەست نەهێناوە — تاقیکردنەوەی لێهاتوویی (٦٠ چ) تێپەڕێنە یان دۆخی دادوەر تەواو بکە','Live Economy':'ئابووری زیندوو','Pi locked now':'Pi ی قفڵکراو ئێستا','Active bounties':'ئەرکە چالاکەکان','Completed contracts':'گرێبەستە تەواوبووەکان','Escrow Vault':'گەنجینەی ئەمانەت','Proof-of-Skill Verifier':'پشتڕاستکەرەوەی لێهاتوویی','Your credentials':'بڕوانامەکانت','Transparency audit log':'تۆماری پشکنینی ڕوون','Trust Passport':'پاسپۆرتی متمانە','PROOF_SUBMITTED':'بەڵگە نێردرا','BUYER_REVIEW':'پێداچوونەوەی کڕیار','VERIFIED_RELEASED':'ئازادکرا','JURY_RESOLVED':'هیئەت یەکلای کردەوە','PiSkill Syndicate is an independent community app.':'PiSkill Syndicate بەرنامەیەکی کۆمەڵگەیی سەربەخۆیە.','Rate 200 chatbot answers for factual accuracy':'هەڵسەنگاندنی ٢٠٠ وەڵامی چاتبۆت بۆ دروستی','Translate dApp onboarding from English to Arabic':'وەرگێڕانی ڕێنمایی دەستپێکی dApp لە ئینگلیزییەوە بۆ عەرەبی','Fix mobile layout bug on a merchant page':'چارەسەرکردنی کێشەی ڕێکخستنی مۆبایل لە پەڕەی بازرگانێک','Shop sign and menu for a neighborhood bakery':'تابلۆ و مینیوی نانەواخانەیەکی گەڕەک','Deliver 10 parcels across the district':'گەیاندنی ١٠ بسته لە ناو ناوچەکە','Weekly math tutoring for a grade 9 student':'وانەی هەفتانەی بیرکاری بۆ قوتابییەکی پۆلی نۆیەم','Escrow solvency':'توانای ئەمانەت','Ledger hash chain':'زنجیرەی هاشی تۆمار','Start Buyer Review':'دەستپێکردنی پێداچوونەوەی کڕیار','Approve & Release Pi':'پەسەندکردن و ئازادکردنی Pi','Peer Jury Vote':'دەنگدانی هیئەتی هاوتایان','API Latency':'کاتی وەڵامدانەوە','Ledger Block Height':'بەرزی بلۆکی تۆمار','Escrow Solvency':'توانای ئەمانەت','Cryptographic Integrity':'پارێزراوی کریپتۆگرافی','ECDSA + SHA-256 Verified':'ECDSA + SHA-256 پشتڕاستکراو','1-Click Sample Proof':'بەڵگەی نموونە بە یەک کلیک','API latency':'کاتی وەڵامدانەوە','Ledger height':'بەرزی تۆمار','Solvency':'توانای پارەدان','Integrity':'پارێزراوی','Server-verified':'پشتڕاستکراوی سێرڤەر','Verified':'پشتڕاستکراو','Tampered':'دەستکاریکراو','Offline':'ئۆفلاین','Receipt':'پسوولە','Copy':'کۆپی','Copied':'کۆپی کرا','Protocol Metrics':'پێوەرەکانی پرۆتۆکۆل','Protocol Architecture':'ئەندازیاری پرۆتۆکۆل','Start Judge Mode':'دەستپێکردنی دۆخی دادوەر','Next':'دواتر','Finish':'تەواوکردن','Auto-fill sample':'پڕکردنەوەی خۆکار','Exit':'دەرچوون','Protocol Auditor':'پشکنەری پرۆتۆکۆل','Total Value Locked over time (Pi)':'بەهای قفڵکراو بەپێی کات (Pi)','Bounties by category':'ئەرکەکان بەپێی پۆل','Trust score and Sybil resistance':'نمرەی متمانە و بەرگری Sybil','State machine':'ماشینی دۆخ','Security checklist':'لیستی ئاسایش','Protocol & Whitepaper':'پرۆتۆکۆل و کاغەزی سپی','For Pi Next Judges':'بۆ دادوەرانی Pi Next','Bounties':'ئەرکەکان','Skills':'لێهاتوویی','Escrow':'ئەمانەت','Trust':'متمانە','Connect Pi Wallet':'گرێدانی جزدانی Pi','Pi Browser Ready':'وێبگەڕی Pi ئامادەیە','Sandbox Demo':'دۆخی تاقیکردنەوە','All':'هەموو','Global commerce':'بازرگانی جیهانی','Local commerce':'بازرگانی ناوخۆیی','AI/DataLab Tasks':'ئەرکی زیرەکی دەستکرد و داتا','Translation':'وەرگێڕان','Web/Code':'وێب و کۆدکردن','Design':'دیزاین','Local Services':'خزمەتگوزاری ناوخۆیی','+ Post a Bounty':'+ بڵاوکردنەوەی ئەرکی نوێ','Close Post Form':'داخستنی فۆرم','Post Bounty (0.1 Pi fee)':'بڵاوکردنەوەی ئەرک (کارمزد 0.1 Pi)','Accept & Lock Pi':'قبوڵکردن و قفڵکردنی Pi','Viral Share':'هاوبەشکردن','Pi locked':'Pi قفڵکراوە','OPEN':'کراوە','PI_LOCKED':'قفڵکراو','DISPUTE_OPEN':'ناکۆکی','Global':'جیهانی','Local':'ناوخۆیی','Start my 60-second check':'دەستپێکردنی هەڵسەنگاندن (٦٠ چ)','Submit Proof (SHA-256)':'ناردنی بەڵگە (SHA-256)','Verify & Release Pi':'پشتڕاستکردنەوە و ئازادکردنی Pi','Pay M2 & Release Pi':'پارەدانی بەشی 2 و ئازادکردنی Pi','Open Dispute':'کردنەوەی ناکۆکی','Run Arbitration':'دەستپێکردنی دادوەری','Copy Invite & Passport for Fireside Forum':'کۆپیکردنی بانگهێشت و پاسپۆرت بۆ Fireside','Download JSON backup':'داگرتنی پاڵپشتی JSON','Verify Cryptographic Chain':'پشکنینی زنجیرەی هاش','Reset local data':'سڕینەوەی داتای ناوخۆیی','Privacy Policy':'سیاسەتی تایبەتێتی','Terms of Service':'مەرجەکانی خزمەتگوزاری','Pi Trademark Notice':'ئاگاداری نیشانەی بازرگانی Pi','Close':'داخستن','Shared Contract':'گرێبەستی هاوبەشکراو','Verified Passport':'پاسپۆرتی پشتڕاستکراو','Dismiss':'شاردنەوە','Search bounties':'گەڕان بە دوای ئەرکەکان','Share Trust Passport to Fireside Forum':'پاسپۆرتی متمانە لە Fireside Forum هاوبەش بکە','Peer Jury Arbitration':'دادوەری هیئەتی هاوتایان','Release to worker':'ئازادکردنی Pi بۆ کارکەر','Split 50/50':'دابەشکردنی ٥٠/٥٠','Refund poster':'گەڕاندنەوە بۆ بڵاوکەرەوە','Badge unlocked':'نیشانەی نوێ کرایەوە','Continue':'بەردەوام بە','Your badges':'نیشانەکانت','Fireside Forum post':'پۆستی Fireside Forum','Skill credentials':'بڕوانامەی لێهاتوویی','Escrow progress':'پێشکەوتنی ئەمانەت'}};
+
+function addD(l,o){for(var k in o)if(!Object.prototype.hasOwnProperty.call(DICT[l],k))DICT[l][k]=o[k]}
+addD('ar',{"Run this step": "نفّذ هذه الخطوة", "Pioneer Profile": "ملف الرائد", "Wallet address": "عنوان المحفظة", "Not shared (Sandbox Demo or wallet_address not granted)": "غير متاح (الوضع التجريبي أو لم يُمنح الإذن)", "Verified skill badges": "شارات المهارات الموثّقة", "Language": "اللغة", "Alerts": "التنبيهات", "Alerts on": "التنبيهات مفعّلة", "Alerts off": "التنبيهات متوقفة", "Download Trust Passport (JSON)": "تنزيل جواز الثقة (JSON)", "Disconnect": "قطع الاتصال", "No badges yet": "لا شارات بعد", "Download signed certificate": "تنزيل الشهادة الموقّعة", "Dismiss": "إغلاق", "Open full page": "فتح الصفحة كاملة", "Pi verified": "موثّق عبر Pi", "Unverified": "غير موثّق", "Viewing outside Pi Browser. Sandbox Demo mode is active; open in Pi Browser for live Test-Pi payments.": "أنت خارج Pi Browser. الوضع التجريبي مفعّل؛ افتح التطبيق في Pi Browser لمدفوعات Test-Pi الحقيقية.", "Disconnected": "تم قطع الاتصال", "Alerts enabled": "تم تفعيل التنبيهات", "Alerts disabled": "تم إيقاف التنبيهات", "Certificate downloaded": "تم تنزيل الشهادة", "Server co-signing unavailable. Start the API server.": "التوقيع المشترك للخادم غير متاح. شغّل خادم الواجهة."});addD('ku',{"Run this step": "ئەم هەنگاوە جێبەجێ بکە", "Pioneer Profile": "پرۆفایلی پێشەنگ", "Wallet address": "ناونیشانی جزدان", "Not shared (Sandbox Demo or wallet_address not granted)": "بەردەست نییە (دۆخی تاقیکردنەوە یان مۆڵەت نەدراوە)", "Verified skill badges": "نیشانەکانی لێهاتوویی پشتڕاستکراو", "Language": "زمان", "Alerts": "ئاگادارکردنەوەکان", "Alerts on": "ئاگادارکردنەوە چالاکە", "Alerts off": "ئاگادارکردنەوە ناچالاکە", "Download Trust Passport (JSON)": "داگرتنی پاسپۆرتی متمانە (JSON)", "Disconnect": "پچڕاندنی پەیوەندی", "No badges yet": "هێشتا نیشانە نییە", "Download signed certificate": "داگرتنی بڕوانامەی واژۆکراو", "Dismiss": "داخستن", "Open full page": "کردنەوەی پەڕەی تەواو", "Pi verified": "پشتڕاستکراوە بە Pi", "Unverified": "پشتڕاستنەکراوە", "Viewing outside Pi Browser. Sandbox Demo mode is active; open in Pi Browser for live Test-Pi payments.": "لە دەرەوەی Pi Browser دەیبینیت. دۆخی تاقیکردنەوە چالاکە؛ بۆ پارەدانی ڕاستەقینەی Test-Pi لە Pi Browser بیکەرەوە.", "Disconnected": "پەیوەندی پچڕا", "Alerts enabled": "ئاگادارکردنەوە چالاک کرا", "Alerts disabled": "ئاگادارکردنەوە ناچالاک کرا", "Certificate downloaded": "بڕوانامە داگیرا", "Server co-signing unavailable. Start the API server.": "واژۆی هاوبەشی سێرڤەر بەردەست نییە. سێرڤەری API دەستپێبکە."});
+addD('ar',{"Sound & alerts": "الصوت والتنبيهات", "Sound & alerts on": "الصوت والتنبيهات مفعّلة", "Sound & alerts off": "الصوت والتنبيهات متوقفة", "Full SHA-256 hash": "تجزئة SHA-256 الكاملة", "Previous block hash": "تجزئة الكتلة السابقة", "Server HMAC-SHA256 co-signature": "التوقيع المشترك للخادم HMAC-SHA256", "Server HMAC check": "فحص HMAC للخادم", "Escrow fee math": "حساب رسوم الضمان", "Daily Pioneer Check-In": "تسجيل الحضور اليومي للرائد", "Vouch": "تزكية", "Share Proof Card": "مشاركة بطاقة الإثبات", "Checked in today": "تم تسجيل الحضور اليوم", "Check in (+5 Trust Continuity)": "سجّل حضورك (+5 استمرارية الثقة)", "Check-in complete: +5 Trust Continuity": "تم الحضور: +5 استمرارية الثقة", "Already checked in today": "سجّلت حضورك اليوم", "Enter a valid Pioneer username": "أدخل اسم رائد صالحًا", "You cannot vouch for yourself": "لا يمكنك تزكية نفسك", "Already in your Security Circle": "موجود بالفعل في دائرة الأمان", "Security Circle is full (5)": "دائرة الأمان ممتلئة (5)", "Vouch recorded": "تم تسجيل التزكية"});addD('ku',{"Sound & alerts": "دەنگ و ئاگادارکردنەوە", "Sound & alerts on": "دەنگ و ئاگادارکردنەوە چالاکە", "Sound & alerts off": "دەنگ و ئاگادارکردنەوە ناچالاکە", "Full SHA-256 hash": "هاشی تەواوی SHA-256", "Previous block hash": "هاشی بلۆکی پێشوو", "Server HMAC-SHA256 co-signature": "واژۆی هاوبەشی سێرڤەر HMAC-SHA256", "Server HMAC check": "پشکنینی HMAC ی سێرڤەر", "Escrow fee math": "ژمێرەی کرێی ئەمانەت", "Daily Pioneer Check-In": "تۆمارکردنی ڕۆژانەی پێشەنگ", "Vouch": "گەرەنتی", "Share Proof Card": "هاوبەشکردنی کارتی بەڵگە", "Checked in today": "ئەمڕۆ تۆمار کرا", "Check in (+5 Trust Continuity)": "تۆمار بکە (+٥ بەردەوامی متمانە)", "Check-in complete: +5 Trust Continuity": "تۆمارکردن تەواو بوو: +٥ بەردەوامی متمانە", "Already checked in today": "ئەمڕۆ تۆمارت کردووە", "Enter a valid Pioneer username": "ناوی بەکارهێنەرێکی دروست بنووسە", "You cannot vouch for yourself": "ناتوانیت گەرەنتی خۆت بکەیت", "Already in your Security Circle": "پێشتر لە بازنەی ئاسایشدایە", "Security Circle is full (5)": "بازنەی ئاسایش پڕە (٥)", "Vouch recorded": "گەرەنتی تۆمار کرا"});
+function i18n(force){pend=false;if(LANG==='en'&&!force)return;var d=DICT[LANG]||{},w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,{acceptNode:function(n){var p=n.parentNode&&n.parentNode.nodeName;return p==='SCRIPT'||p==='STYLE'||p==='TEXTAREA'||!n.nodeValue.trim()?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT}}),n,L=[];
+while(n=w.nextNode())L.push(n);
+L.forEach(function(n){var o=ORIG.get(n);if(o===undefined){o=n.nodeValue;ORIG.set(n,o)}var k=o.trim(),v=(LANG==='en'||!Object.prototype.hasOwnProperty.call(d,k))?o:o.replace(k,function(){return d[k]});if(n.nodeValue!==v)n.nodeValue=v});
+var s=$('#search');if(!s.dataset.p)s.dataset.p=s.placeholder;s.placeholder=(LANG!=='en'&&d[s.dataset.p])||s.dataset.p}
+function setLang(l){if(['en','ar','ku'].indexOf(l)<0)l='en';LANG=l;var de=document.documentElement;de.lang=l;de.dir=l==='en'?'ltr':'rtl';
+$$('.lg button').forEach(function(b){b.classList.toggle('on',b.dataset.l===l)});try{localStorage.setItem('psy_lang',l)}catch(e){}i18n(true)}
+new MutationObserver(function(){if(!pend&&LANG!=='en'){pend=true;requestAnimationFrame(function(){i18n()})}}).observe(document.body,{childList:true,subtree:true,characterData:true});
+Object.freeze(TR);Object.freeze(FL);
+var JL=['Release to worker','Split 50/50','Refund poster'];
+function fnv(q){var x=2166136261;for(var i=0;i<q.length;i++){x^=q.charCodeAt(i);x=Math.imul(x,16777619)>>>0}return x}
+// Jurors 1-4 are simulated in demo mode: seeded by the evidence so the same dispute always draws the same ballots.
+function jurors(e){var o=[];for(var i=0;i<4;i++){var r=fnv(e.id+'|'+e.proof+'|'+i)%100,v;
+if(!e.proof)v=r<85?2:1;else if(e.reason==='Quality mismatch')v=r<60?1:r<80?0:2;else v=r<75?0:r<90?1:2;o.push(v)}return o}
+var armed=false;
+var A={
+connect:connect,
+checkin:function(){var td=today();if(S.lastDay===td)return toast('Already checked in today');S.streak=S.lastDay===yest()?S.streak+1:1;S.lastDay=td;var g=(S.cont||0)<CAP?5:0;S.cont=Math.min(CAP,(S.cont||0)+g);save();renderAll();chime();toast(g?'Check-in complete: +5 Trust Continuity':'Check-in complete: continuity cap reached');addLog('Daily check-in: streak '+S.streak+(g?' (+5 continuity)':''))},
+vouch:function(){var i=$('#vn'),n=cl(i?i.value:'',40).replace(/^@/,'');if(!/^[A-Za-z0-9_.-]{2,40}$/.test(n))return toast('Enter a valid Pioneer username');if(n.toLowerCase()===me().toLowerCase())return toast('You cannot vouch for yourself');if(S.circle.some(function(x){return x.toLowerCase()===n.toLowerCase()}))return toast('Already in your Security Circle');if(S.circle.length>=5)return toast('Security Circle is full (5)');S.circle.push(n);save();renderCheckin();toast('Vouch recorded: @'+n);addLog('Security Circle vouch: @'+n)},
+proofcard:async function(){var t=calc(),root=await merkle(S.log.map(function(e){return e.hash}));var c={app:'PiSkill Syndicate',type:'proof-card',user:me(),trust:t,streak:S.streak,continuity:S.cont||0,circle:S.circle,credentials:S.creds.length,passportHash:S.ph||'',ledgerHeight:S.log.length,ledgerHead:S.log.length?S.log[S.log.length-1].hash:Z,merkleRoot:root,issued:new Date().toISOString()};S.shares++;save();share('PiSkill Proof Card',JSON.stringify(c,null,2));addLog('Proof Card shared')},
+profile:function(){buildSheet();$('#sheet').hidden=false},
+sheetx:function(){$('#sheet').hidden=true},
+alerts:function(){alertsToggle();buildSheet();toast(alertsOn()?'Alerts enabled':'Alerts disabled')},
+signout:function(){S.user=null;S.uid='';S.wallet='';S.token='';S.verified=false;S.demo=true;save();hdr();renderAll();$('#sheet').hidden=true;toast('Disconnected');addLog('Wallet disconnected')},
+pibx:function(){$('#pib').hidden=true;try{sessionStorage.setItem('psy_pib','1')}catch(e){}},
+certCred:async function(t){var c=S.creds[+t.dataset.i];if(!c)return;try{var o=await certify('credential',{id:c.id,skill:c.skill,score:c.score,ts:c.ts,hash:c.hash,user:cl(c.user,40)||me()});dlJSON('piskill-credential-'+c.id+'.json',o);toast('Certificate downloaded');addLog('Dual-signed credential certificate issued #'+c.id)}catch(e){toast('Server co-signing unavailable. Start the API server.')}},
+certProof:async function(t){var e=getE(t.dataset.id);if(!e||!e.proof)return;try{var o=await certify('proof',{escrowId:e.id,proof:e.proof,work:e.wd||'',title:cl(e.title,80),user:me()});dlJSON('piskill-proof-'+e.id+'.json',o);toast('Certificate downloaded');addLog('Dual-signed proof certificate issued #'+e.proof.slice(0,12))}catch(x){toast('Server co-signing unavailable. Start the API server.')}},
+tab:function(t){tab(t.dataset.t)},
+drawer:function(){var o=$('#drawer').classList.toggle('open');$('#dbtn').textContent=o?'Close Post Form':'+ Post a Bounty'},
+mode:function(t){VIEW.mode=t.dataset.m;$$('[data-act=mode]').forEach(function(b){b.classList.toggle('on',b===t)});renderBounties()},
+cat:function(t){VIEW.cat=t.dataset.c;$$('[data-act=cat]').forEach(function(b){b.classList.toggle('on',b===t)});renderBounties()},
+post:function(){var ti=cl($('#nt').value,80),de=cl($('#nd').value,240),r=Math.round(parseFloat($('#nr').value)*100)/100,c=$('#nc').value,sc=$('#ns').value;
+if(ti.length<4)return toast('Title needs 4 to 80 characters');if(!num(r)||r<0.5||r>1000)return toast('Reward must be 0.5 to 1000 Pi');if(de.length<8)return toast('Description needs 8 to 240 characters');
+if(CATS.indexOf(c)<0||(sc!=='global'&&sc!=='local'))return toast('Invalid category');if(S.bounties.length>=40)return toast('Bounty limit reached');
+var b={id:'b'+Date.now().toString(36)+nonce().slice(0,4),cat:c,scope:sc,title:ti,desc:de,reward:r,by:cl(me(),40),st:'OPEN',split:$('#npm').value==='split'?1:0};
+pay(0.1,'PiSkill bounty listing fee',function(){S.bounties.unshift(b);save();$('#nt').value='';$('#nr').value='';$('#nd').value='';A.drawer();renderBounties();toast('Your bounty is live');addLog('Bounty created: '+ti+' ('+r+' Pi)')})},
+accept:async function(t){var b=S.bounties.filter(function(x){return x.id===t.dataset.id})[0];if(!b||b.st!=='OPEN')return toast('Bounty is no longer open');
+var k='a'+b.id;if(!lock(k))return toast('Payment already in progress');
+var eid='e'+Date.now().toString(36)+nonce().slice(0,4),sp=b.split===1&&b.reward>=0.5,m1=sp?r2(b.reward/2):b.reward,r1='';
+if(sp)r1=await sha('MILESTONE|'+eid+'|M1|'+m1+'|'+fee(m1)+'|'+b.id);
+pay(m1,(sp?'Milestone 1 deposit: ':'Lock Pi: ')+b.title,function(){unlock(k);if(b.st!=='OPEN')return;b.st='PI_LOCKED';
+var e={id:eid,bid:b.id,title:b.title,amt:b.reward,st:'PI_LOCKED',v:0,dl:Date.now()+48*H,proof:'',res:'',reason:''};
+if(sp){var m2=r2(b.reward-m1);e.split=1;e.m1=m1;e.m2=m2;e.f1=fee(m1);e.f2=fee(m2);e.r1=r1;e.r2='';e.lk=m1}
+S.escrows.push(e);save();renderAll();toast(sp?'Milestone 1 locked: '+m1+' Pi':'Pi locked in escrow');addLog(sp?'Milestone 1 locked: '+m1+' Pi (receipt #'+r1.slice(0,12)+') for '+b.title:'Pi locked: '+b.reward+' Pi for '+b.title);tab('escrow')})},
+share:async function(t){var b=S.bounties.filter(function(x){return x.id===t.dataset.id})[0];if(!b)return;
+var u=await mkLink('bounty',{id:b.id,cat:b.cat,scope:b.scope,title:b.title,desc:b.desc,reward:b.reward,by:b.by,st:b.st,sp:b.split===1?1:0});
+share('PiSkill bounty',b.title+' - '+b.reward+' Pi ['+b.cat+'] on PiSkill Syndicate. Open the verified contract: '+u)},
+startQ:function(t){startQ(t.dataset.s)},submitQ:submitQ,
+resetQ:function(){clearInterval(QT);Q=null;renderQuiz()},
+shareCred:function(t){var c=S.creds[+t.dataset.i];if(c)share('PiSkill credential',c.skill+' '+c.score+'/3 verified for @'+cl(c.user,40)+'. SHA-256: '+c.hash)},
+proof:async function(t){var e=getE(t.dataset.id);if(!e||e.st!=='PI_LOCKED'||+t.dataset.v!==(e.v||0))return toast('This deal has already moved on');if(busy[e.id])return;busy[e.id]=1;
+try{var wt=document.getElementById('w-'+e.id),dt=wt?wt.value:'';if(!dt.trim())return toast('Paste your deliverable first so it can be hashed');var dg=await sha(dt),x=await sha('RECEIPT|'+e.id+'|'+me()+'|'+Date.now()+'|'+dg+'|'+nonce());if(e.st!=='PI_LOCKED'||!move(e,'PROOF_SUBMITTED'))return toast('This deal has already moved on');
+e.proof=x;e.wd=dg;e.dl=Date.now()+24*H;save();renderEscrow();toast('Proof submitted. SHA-256 receipt created.');addLog('Proof submitted #'+x.slice(0,12)+' (work SHA-256 '+dg.slice(0,16)+'): '+e.title)}finally{delete busy[e.id]}},
+review:function(t){var e=getE(t.dataset.id);if(!e||e.st!=='PROOF_SUBMITTED'||+t.dataset.v!==(e.v||0))return toast('This deal has already moved on');if(!move(e,'BUYER_REVIEW'))return toast('This deal has already moved on');save();renderAll();toast('Buyer review started');addLog('Buyer review started: '+e.title)},
+release:async function(t){var e=getE(t.dataset.id);if(!e||(e.st!=='BUYER_REVIEW'&&e.st!=='PROOF_SUBMITTED')||+t.dataset.v!==(e.v||0))return toast('This deal has already moved on');
+var k='r'+e.id,g=relGain(e),rc='';if(!lock(k))return toast('Release already in progress');
+function fin(){unlock(k);if(!move(e,'VERIFIED_RELEASED'))return toast('This deal has already moved on');if(rc)e.r2=rc;S.rel++;bst(e,'VERIFIED_RELEASED');save();renderAll();toast('Pi released. +'+g+' Trust Points');addLog('Pi released: '+e.amt+' Pi for '+e.title+(rc?' (M2 receipt #'+rc.slice(0,12)+')':'')+' (+'+g+' trust)');awardBadge('deal');if(!S.demo&&SRV&&S.uid)setTimeout(function(){api('/api/payments/payout',{escrowId:e.id,uid:S.uid}).then(function(){toast('Payout sent to the worker')}).catch(function(){toast('Payout could not be completed')})},1500)}
+if(e.split!==1||!num(e.m2)){fin();return}
+rc=await sha('MILESTONE|'+e.id+'|M2|'+e.m2+'|'+e.f2);pay(e.m2,'Milestone 2: '+e.title,fin)},
+dispute:function(t){var e=getE(t.dataset.id);if(!e||+t.dataset.v!==(e.v||0))return toast('This deal has already moved on');var s=document.getElementById('r-'+e.id),r=s?s.value:'Non-delivery';
+if(['Non-delivery','Quality mismatch','Late delivery'].indexOf(r)<0)r='Non-delivery';if(!move(e,'DISPUTE_OPEN'))return toast('This deal has already moved on');e.reason=r;bst(e,'DISPUTE_OPEN');save();renderAll();toast('Dispute opened: '+r);addLog('Dispute opened ('+r+'): '+e.title)},
+arbitrate:function(t){var e=getE(t.dataset.id);if(!e||e.st!=='DISPUTE_OPEN'||e.res||+t.dataset.v!==(e.v||0))return toast('This deal has already moved on');
+var v=String(e.v||0);
+$('#mt').textContent='Peer Jury Arbitration';
+put('#mx',[h('p',{t:e.title}),row('Dispute reason',e.reason||'Non-delivery'),row('Evidence: work proof receipt',e.proof||'None submitted'),
+h('h3',{c:'gh',t:'Jurors 1 to 4: sealed ballots'}),h('div',{c:'jr'},[1,2,3,4].map(function(i){return h('span',{c:'chip',t:'Juror '+i+': sealed'})})),
+h('p',{t:'You are juror 5. Cast your vote; the majority of five decides. Jurors 1 to 4 are simulated in demo mode.'}),
+h('div',{c:'row'},JL.map(function(l,i){return h('button',{c:i===0?'gold':'','data-act':'juryvote','data-id':e.id,'data-v':v,'data-o':String(i),t:l})}))]);
+$('#modal').hidden=false},
+jury:function(t){var e=getE(t.dataset.id);if(!e||+t.dataset.v!==(e.v||0))return toast('This deal has already moved on');
+if(e.st!=='DISPUTE_OPEN'){if(!move(e,'DISPUTE_OPEN'))return toast('This deal has already moved on');e.reason='Quality mismatch';bst(e,'DISPUTE_OPEN');save();renderAll();addLog('Dispute opened (Quality mismatch): '+e.title)}
+A.arbitrate({dataset:{id:e.id,v:String(e.v||0)}})},
+juryvote:function(t){var e=getE(t.dataset.id),o=+t.dataset.o;if(!e||e.st!=='DISPUTE_OPEN'||e.res||+t.dataset.v!==(e.v||0)||[0,1,2].indexOf(o)<0)return toast('This deal has already moved on');
+var jv=jurors(e),n=[0,0,0];jv.forEach(function(x){n[x]++});n[o]++;
+var mx=Math.max(n[0],n[1],n[2]),w=n[o]===mx?o:n.indexOf(mx),tl='release '+n[0]+', split '+n[1]+', return '+n[2];
+if(w===0){e.res='Ruling by 5-juror vote ('+tl+'): Pi is released to the worker.';S.adj+=25}
+else if(w===1){e.res='Ruling by 5-juror vote ('+tl+'): Pi is split 50/50.';S.adj+=10}
+else{e.res='Ruling by 5-juror vote ('+tl+'): Pi is refunded to the poster.';S.adj-=10}
+move(e,'JURY_RESOLVED');save();renderAll();
+put('#mx',[h('p',{c:w===2?'bad':'ok',t:e.res}),h('div',{c:'jr'},jv.map(function(x,i){return h('span',{c:'chip',t:'Juror '+(i+1)+': '+JL[x]})}).concat([h('span',{c:'chip live',t:'You: '+JL[o]})]))]);
+toast('Arbitration complete');addLog('Arbitration: '+e.res);awardBadge('jury')},
+sharePass:async function(){var p=await passPost();S.shares++;save();share('PiSkill Trust Passport',p.text);addLog('Passport shared, referral code '+p.ref)},
+backup:backup,verify:function(){return audit(false)},
+reset:function(){if(!armed){armed=true;toast('Tap again within 4 seconds to erase all local data');setTimeout(function(){armed=false},4000);return}try{localStorage.removeItem(KEY)}catch(e){}location.reload()},
+legal:function(t){var L=LG[t.dataset.k];if(!L)return;$('#mt').textContent=L[0];put('#mx',L[1].map(function(x){var i=x.indexOf(': ');return ((t.dataset.k==='paper'||t.dataset.k==='judges')&&i>0)?h('div',{c:'card'},[h('h3',{c:'gh',t:x.slice(0,i)}),h('p',{t:x.slice(i+2)})]):h('p',{t:x})}));if(t.dataset.k==='privacy'||t.dataset.k==='terms'){$('#mx').appendChild(h('p',{},[h('a',{href:'/'+t.dataset.k,c:'fl',t:'Open full page'})]))}$('#modal').hidden=false},
+close:function(){$('#modal').hidden=true},
+celx:function(){$('#cel').classList.remove('on')},
+lang:function(t){setLang(t.dataset.l)},
+simTamper:async function(){if(S.log.length<2)return toast('Not enough blocks yet');var e=S.log.filter(function(x){return x.g}).slice(-1)[0]||S.log[1],o=e.ev;e.ev=o+'!';try{await audit(false)}finally{e.ev=o}setTimeout(function(){audit(true)},4000)},
+tourx:function(){$('#tour').hidden=true},
+metrics:function(){$('#modal').classList.remove('so');$('#mt').textContent='Protocol Metrics';$('#mx').innerHTML=chartsHTML();$('#modal').hidden=false},
+arch:function(){$('#mt').textContent='Protocol Architecture';$('#mx').innerHTML=archHTML();$('#modal').classList.add('so');$('#modal').hidden=false},
+judge:function(){jix=0;jshow()},
+jnext:function(){if(jix===0&&!S.user)connect();jix++;if(jix>=JSTEPS.length){jix=-1;jshow();try{localStorage.setItem('psy_aud','1')}catch(e){}$('#t-badge').hidden=false;toast('Protocol Auditor badge earned')}else jshow()},
+jexit:function(){jix=-1;jshow()},
+jrun:async function(){var st=jix;if(st===0){await connect();return}
+if(st===2){var b=S.bounties.filter(function(x){return x.st==='OPEN'})[0];if(!b)return toast('No open bounty left');return A.accept({dataset:{id:b.id}})}
+if(st===3){var e=S.escrows.filter(function(x){return x.st==='PI_LOCKED'}).slice(-1)[0];if(!e)return toast('Accept a bounty first, then auto-fill');var ta=$('#w-'+e.id);if(ta)ta.value='Sample deliverable for audit: 200 chatbot answers rated 1-5 with source flags.';return A.proof({dataset:{id:e.id,v:String(e.v||0)}})}
+if(st===4)return audit(false)},
+jfill:function(){var ta=$('textarea[id^=w-]');if(ta){ta.value='Sample deliverable for audit: 200 chatbot answers rated 1-5 with source flags.';ta.dispatchEvent(new Event('input',{bubbles:true}));toast('Sample text added')}else toast('Accept a bounty first, then auto-fill')},
+sample:function(t){var ta=$('#w-'+t.dataset.id);if(ta){ta.value='Sample deliverable: 200 chatbot answers rated 1-5 with source flags, prepared for audit.';ta.dispatchEvent(new Event('input',{bubbles:true}));toast('Sample proof text added')}},
+copyrc:function(t){var v=t.dataset.h;try{navigator.clipboard.writeText(v).then(function(){toast('Copied')},function(){toast(v)})}catch(e){toast(v)}},
+dismiss:function(){$('#ban').hidden=true;try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}},
+inspect:async function(t){var i=+t.dataset.i,e=S.log[i];if(!e||i%1)return;var pl=e.prev+'|'+e.n+'|'+e.t+'|'+e.ev+'|'+e.sd,x=await sha(pl),pv=i===0?Z:S.log[i-1].hash,ok=x===e.hash&&e.prev===pv,hv='Not co-signed';if(e.rc&&SRVUP){try{var rv=await tmo(api('/api/receipts/verify',{parts:['LEDGER',String(e.i),x],receipt:e.rc}),4000);hv=rv.valid?'VALID: server receipt matches the recalculated hash':'INVALID: server receipt rejects this block'}catch(z){hv='Server unreachable'}}
+$('#mt').textContent='Block #'+e.i;put('#mx',[row('Event',e.ev),row('Timestamp',e.t),row('Nonce',e.n),row('Raw SHA-256 input (prev|nonce|timestamp|event|state digest)',pl),row('Full SHA-256 hash',e.hash),row('Previous block hash',e.prev),row('ECDSA P-256 signature',e.g||'unsigned seed block'),row('Server HMAC-SHA256 co-signature',e.rc||'Not co-signed (server offline or unsigned seed block)'),row('Server HMAC check',hv),row('Live crypto.subtle.digest recalculation',x),h('p',{c:ok?'ok':'bad',t:ok?'MATCH: this block is unchanged. The recalculated hash equals the stored hash and links to the previous block.':'MISMATCH: this block or its chain link was altered.'})]);$('#modal').hidden=false}};
+var MUT={checkin:1500,vouch:1500,post:1500,accept:1500,proof:1500,release:1500,dispute:1500,arbitrate:1500,juryvote:1500,startQ:800,submitQ:1000};
+document.addEventListener('click',function(ev){if(ev.target.id==='modal'){$('#modal').hidden=true;return}if(ev.target.id==='sheet'){$('#sheet').hidden=true;return}
+var t=ev.target.closest('[data-act]');if(!t||t.disabled)return;var a=t.dataset.act,f=A[a];if(!f||!Object.prototype.hasOwnProperty.call(A,a))return;
+if(MUT[a]){if(TAMPER)return toast('Locked: integrity check failed. Open the Trust tab.');if(!gate(a+(t.dataset.id||''),MUT[a]))return toast('One moment, please. Try again in a second.')}
+if(RL[a]&&!gate(a+(t.dataset.id||t.dataset.i||''),RL[a]))return toast('One moment, please. Try again in a second.');
+try{var r=f(t);if(r&&r.catch)r.catch(function(){toast('Something went wrong. Try again.')})}catch(e){toast('Something went wrong. Try again.')}});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){$('#sheet').hidden=true;$('#modal').hidden=true;$('#cel').classList.remove('on')}var x=e.target;if((e.key==='Enter'||e.key===' ')&&x&&x.getAttribute&&x.getAttribute('role')==='button'){e.preventDefault();x.click()}});
+$('#search').addEventListener('input',function(e){VIEW.q=cl(e.target.value,60);renderBounties()});
+
+if(!S.seeded){S.seeded=1;S.escrows.push({id:'e0',bid:'',title:'Sample contract: label 50 product photos',amt:3,st:'PI_LOCKED',v:0,dl:Date.now()+36*H,proof:'',res:'',reason:''});save()}
+if(!S.log.length){S.log=SEED_LOG.map(function(e){return {i:e.i,t:e.t,n:e.n,ev:e.ev,prev:e.prev,sd:e.sd,hash:e.hash}});save()}
+hdr();renderAll();pill();
+try{if(!INPI&&sessionStorage.getItem('psy_pib')!=='1')$('#pib').hidden=false}catch(e){if(!INPI)$('#pib').hidden=false}
+new MutationObserver(function(){var o=!$('#sheet').hidden;document.body.style.overflow=o?'hidden':'';if(o){var x=$('#sheet .x');if(x)x.focus()}}).observe($('#sheet'),{attributes:true,attributeFilter:['hidden']});
+var sv='';try{sv=localStorage.getItem('psy_lang')||''}catch(e){}if(!sv){var nl=(navigator.language||'').slice(0,2).toLowerCase();sv=nl==='ar'?'ar':(nl==='ku'||nl==='ck')?'ku':'en'}setLang(sv);
+$$('[data-act=cat]').forEach(function(b){b.insertBefore(ico(b.dataset.c),b.firstChild)});
+try{fetch('/api/health').then(function(r){return r.ok?r.json():null}).then(function(j){SRV=!!(j&&j.ok&&j.piKeyConfigured);SRVUP=!!(j&&j.ok);if(SRVUP)syncAll();pushState()}).catch(function(){})}catch(e){}
+new MutationObserver(function(){var o=!$('#modal').hidden;document.body.style.overflow=o?'hidden':'';if(o){$('#mx').scrollTop=0;var x=$('.mh .x');if(x)x.focus()}}).observe($('#modal'),{attributes:true,attributeFilter:['hidden']});
+$('#nr').addEventListener('input',fprev);$('#npm').addEventListener('change',fprev);fprev();
+window.addEventListener('hashchange',function(){readHash().catch(function(){})});readHash().catch(function(){});
+audit(true).then(function(){if(loadBad)toast('Saved data failed validation and was reset')});
+setInterval(tick,1000);teleInit();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',startApp);else startApp();
+</script>
+</body>
+</html>
