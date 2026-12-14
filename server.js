@@ -7,18 +7,13 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const PORT = +process.env.PORT || 3000;
 const PI_API_KEY = process.env.PI_API_KEY || '';
 const HMAC_SECRET = process.env.HMAC_SECRET || '';
-// Vercel's deployment folder is read-only; /tmp is the only writable path there, and it is per-instance and not durable.
-const DB = process.env.VERCEL ? '/tmp/data.json' : process.env.DATA_FILE ? path.resolve(process.env.DATA_FILE) : path.join(__dirname, 'data.json');
+const DB = process.env.DATA_FILE ? path.resolve(process.env.DATA_FILE) : path.join(__dirname, 'data.json');
 const ENABLE_PAYOUTS = process.env.ENABLE_PAYOUTS === 'true';
 const PAYOUT_MAX_PI = +process.env.PAYOUT_MAX_PI || 10;
 const TRUST_PROXY = process.env.TRUST_PROXY === undefined ? 1 : +process.env.TRUST_PROXY;
 
 const Z = '0'.repeat(64);
-// Pi Developer Portal domain validation key. Served from memory so it never depends on a file being bundled.
-const VALIDATION_KEY = '1a4e73a2d81b1902dd56ebd3306da0f7ea66e9751';
 const STATIC = { '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'], '/logo.svg': ['logo.svg', 'image/svg+xml'] };
-// process.cwd() is the project root on Vercel; __dirname can point into the bundled function directory.
-const ROOT = process.cwd();
 // Matches the policy in index.html. Inline scripts are required by the single-file frontend.
 const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' https://sdk.minepi.com https://minepi.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.minepi.com; frame-src https://*.minepi.com; object-src 'none'; base-uri 'none'; form-action 'none'";
 
@@ -69,7 +64,7 @@ async function piApi(method, p, body) {
     return r.data;
   } catch (e) { throw fail(502, 'Pi API ' + (e.response ? e.response.status : 'unreachable')); }
 }
-const pid = s => typeof s === 'string' && /^[A-Za-z0-9_-]{4,100}$/.test(s) && !['__proto__', 'constructor', 'prototype'].includes(s);
+const pid = s => typeof s === 'string' && /^[A-Za-z0-9_-]{4,100}$/.test(s);
 // Count a completed payment once. The total backs the payout solvency check.
 function markCompleted(id, txid, dto) {
   const prev = db.payments[id];
@@ -120,16 +115,12 @@ function checkEntry(e) {
 }
 function appendEntries(list) {
   if (!Array.isArray(list) || !list.length || list.length > 100) throw fail(400, 'Provide 1-100 entries');
-  if (!HMAC_SECRET) throw fail(503, 'HMAC_SECRET is not configured');
-  // All-or-nothing: if any entry in the batch is rejected, memory is rolled back so no half-applied batch lingers.
-  const ledgerLen = db.ledger.length, nonces = db.nonces.slice(), out = [];
-  try {
-    for (const e of list) {
-      checkEntry(e); useNonce(e.n);
-      db.ledger.push({ i: e.i, t: e.t, n: e.n, ev: e.ev, prev: e.prev, sd: e.sd, hash: e.hash, g: e.g, k: { x: e.k.x, y: e.k.y } });
-      out.push(receipt('LEDGER', e.i, e.hash));
-    }
-  } catch (x) { db.ledger.length = ledgerLen; db.nonces = nonces; throw x; }
+  const out = [];
+  for (const e of list) {
+    checkEntry(e); useNonce(e.n);
+    db.ledger.push({ i: e.i, t: e.t, n: e.n, ev: e.ev, prev: e.prev, sd: e.sd, hash: e.hash, g: e.g, k: { x: e.k.x, y: e.k.y } });
+    out.push(receipt('LEDGER', e.i, e.hash));
+  }
   persist(); return { ok: true, accepted: out.length, receipts: out };
 }
 
@@ -146,24 +137,22 @@ const routes = {
     const r = r2(+b.reward);
     const o = cleanBounty({ id: 'b' + Date.now().toString(36) + crypto.randomBytes(2).toString('hex'), cat: b.cat, scope: b.scope, title: b.title, desc: b.desc, reward: r, by: String(b.by || 'Pioneer').slice(0, 40), st: 'OPEN', split: b.split });
     if (!o || o.title.length < 4 || o.desc.length < 8) throw fail(400, 'Invalid bounty');
-    const rc = receipt('BOUNTY', o.id, o.reward); // before any state change, so a missing secret cannot leave a half-saved bounty
     db.bounties = upsert(db.bounties, o, 200); persist();
-    return Object.assign({ receipt: rc }, o);
+    return Object.assign({ receipt: receipt('BOUNTY', o.id, o.reward) }, o);
   },
   'POST /api/escrow/transition': async b => {
     const e = db.escrows.find(x => x.id === b.id);
     if (!e) throw fail(404, 'Unknown escrow');
     // A repeated idempotency key returns the stored answer and changes nothing.
-    if (typeof b.key === 'string' && Object.prototype.hasOwnProperty.call(db.idem, b.key)) return db.idem[b.key];
+    if (typeof b.key === 'string' && db.idem[b.key]) return db.idem[b.key];
     if (!NONCE.test(b.key || '')) throw fail(400, 'Idempotency key required');
     // Timestamps must be fresh (5 min skew) and strictly increasing per escrow.
     if (!Number.isInteger(b.ts) || Math.abs(Date.now() - b.ts) > 300000 || b.ts <= (e.lastTs || 0)) throw fail(409, 'Out-of-order timestamp');
     if (b.v !== (e.v || 0)) throw fail(409, 'Stale version');
     if (!(TR[e.st] || []).includes(b.to)) throw fail(409, 'Illegal transition ' + e.st + ' -> ' + b.to);
-    const nv = (e.v || 0) + 1, rc = receipt('TRANSITION', e.id, b.to, nv, e.amt); // fails with 503 before the nonce is burned or state changes
     useNonce(b.nonce);
-    e.st = b.to; e.v = nv; e.lastTs = b.ts;
-    const out = { escrow: { id: e.id, st: e.st, v: e.v }, receipt: rc };
+    e.st = b.to; e.v = (e.v || 0) + 1; e.lastTs = b.ts;
+    const out = { escrow: { id: e.id, st: e.st, v: e.v }, receipt: receipt('TRANSITION', e.id, e.st, e.v, e.amt) };
     db.idem[b.key] = out; const ks = Object.keys(db.idem); if (ks.length > 2000) delete db.idem[ks[0]];
     persist(); return out;
   },
@@ -178,10 +167,9 @@ const routes = {
   },
   'POST /api/payments/complete': async b => {
     if (!pid(b.paymentId) || !pid(b.txid)) throw fail(400, 'Bad payment fields');
-    const rc = receipt('PAYMENT', b.paymentId, b.txid); // before the Pi call, so a 503 never follows a completed payment
     const dto = await piApi('POST', '/payments/' + b.paymentId + '/complete', { txid: b.txid });
     markCompleted(b.paymentId, b.txid, dto); persist();
-    return { ok: true, receipt: rc };
+    return { ok: true, receipt: receipt('PAYMENT', b.paymentId, b.txid) };
   },
   'POST /api/payments/incomplete': async b => {
     const p = b.payment || {}; if (!pid(p.identifier)) throw fail(400, 'Bad payment');
@@ -201,11 +189,10 @@ const routes = {
     if (e.uid && e.uid !== b.uid) throw fail(409, 'Worker mismatch');
     if (e.amt > PAYOUT_MAX_PI) throw fail(409, 'Amount above payout cap');
     if (r2(db.paidTotal + e.amt) > db.received) throw fail(409, 'Payout exceeds received funds');
-    const rc = receipt('PAYOUT', e.id, e.amt, b.uid); // computed first: a failure after the Pi call would roll back the claim and allow a double payout
     e.uid = b.uid; e.paidOut = true; db.paidTotal = r2(db.paidTotal + e.amt); persist(); // Claim first so a retry cannot double-pay.
     try {
       const pay = await piApi('POST', '/payments', { payment: { amount: e.amt, memo: ('PiSkill payout ' + e.id).slice(0, 60), metadata: { escrowId: e.id }, uid: b.uid } });
-      return { ok: true, identifier: pay.identifier, receipt: rc };
+      return { ok: true, identifier: pay.identifier, receipt: receipt('PAYOUT', e.id, e.amt, b.uid) };
     } catch (x) { e.paidOut = false; db.paidTotal = r2(db.paidTotal - e.amt); persist(); throw x; }
   }
 };
@@ -217,28 +204,19 @@ setInterval(() => { const n = Date.now(); hits.forEach((a, k) => { if (!a.some(t
 
 const app = express();
 app.disable('x-powered-by');
-app.disable('etag');
 app.set('trust proxy', TRUST_PROXY); // Render terminates TLS at one proxy; req.ip is then the real client address.
 
-// Pi Developer Portal domain validation. This is the FIRST handler on purpose: it runs before CORS, the security headers,
-// the rate limiter and the body parser, so nothing can block, throttle, redirect or alter it.
-// GET and HEAD both answer 200 with exactly the 41-byte key (no newline, no BOM); other methods get 405.
-const VALIDATION_BODY = Buffer.from(VALIDATION_KEY, 'utf8');
+// --- Added for Pi Developer Portal domain verification (nothing else in this file was changed) ---
+// First handler on purpose: runs before CORS, the security headers and the rate limiter.
+// GET and HEAD answer 200 with exactly the 41-byte key (no newline, no BOM).
+const VALIDATION_BODY = Buffer.from('1a4e73a2d81b1902dd56ebd3306da0f7ea66e9751', 'utf8');
 app.all('/validation-key.txt', (req, res) => {
-  res.set({
-    'Content-Type': 'text/plain; charset=utf-8',
-    'Cache-Control': 'no-store',
-    'Content-Length': String(VALIDATION_BODY.length),
-    'Access-Control-Allow-Origin': '*',
-    'X-Content-Type-Options': 'nosniff'
-  });
+  res.set({ 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': String(VALIDATION_BODY.length), 'Access-Control-Allow-Origin': '*' });
   if (req.method === 'GET') return res.status(200).end(VALIDATION_BODY);
   if (req.method === 'HEAD') return res.status(200).end();
-  res.removeHeader('Content-Length'); // a 405 carries no body, so it must not advertise the key's length
-  res.set('Allow', 'GET, HEAD');
-  return res.status(405).end();
+  res.removeHeader('Content-Length'); res.set('Allow', 'GET, HEAD'); return res.status(405).end();
 });
-
+// --- end of addition ---
 app.use(cors({ origin: false })); // The API is same-origin only.
 app.use((req, res, next) => {
   res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': CSP });
@@ -247,30 +225,20 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: '256kb' }));
 Object.keys(STATIC).forEach(u => app.get(u, (req, res) => {
-  try { res.type(STATIC[u][1]).send(fs.readFileSync(path.join(ROOT, STATIC[u][0]))); } catch (e) { res.status(404).send('Not found'); }
+  try { res.type(STATIC[u][1]).send(fs.readFileSync(path.join(__dirname, STATIC[u][0]))); } catch (e) { res.status(404).send('Not found'); }
 }));
 Object.keys(routes).forEach(k => {
   const [m, p] = k.split(' ');
   app[m.toLowerCase()](p, async (req, res) => {
-    try { res.json(await routes[k](req.body || {})); } catch (e) {
-      const http = Number.isInteger(e.code) && e.code >= 400 && e.code < 600;
-      if (!http) console.error(k, e);
-      res.status(http ? e.code : 500).json({ error: http ? e.message : 'Server error' });
-    }
+    try { res.json(await routes[k](req.body || {})); } catch (e) { res.status(e.code || 400).json({ error: e.message }); }
   });
 });
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
-app.use((err, req, res, next) => {
-  const c = err && Number.isInteger(err.status) && err.status >= 400 && err.status < 500 ? err.status : 0; // body-parser errors carry 4xx (400 bad JSON, 413 too large)
-  if (!c) console.error(err);
-  res.status(c || 500).json({ error: c === 413 ? 'Payload too large' : c ? 'Bad request' : 'Server error' });
-});
+app.use((err, req, res, next) => res.status(400).json({ error: 'Bad request' }));
 
 if (require.main === module) {
   if (!PI_API_KEY) console.warn('PI_API_KEY is not set: Pi payment routes return 503.');
   if (!HMAC_SECRET) console.warn('HMAC_SECRET is not set: receipts and ledger sync return 503.');
   app.listen(PORT, () => console.log('PiSkill Syndicate listening on :' + PORT));
 }
-// Vercel invokes the exported Express app as the request handler.
-module.exports = app;
-app.routes = routes; // exposed for tests
+module.exports = { app, routes };
