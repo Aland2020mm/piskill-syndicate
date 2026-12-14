@@ -14,7 +14,7 @@ const PAYOUT_MAX_PI = +process.env.PAYOUT_MAX_PI || 10;
 const TRUST_PROXY = process.env.TRUST_PROXY === undefined ? 1 : +process.env.TRUST_PROXY;
 
 const Z = '0'.repeat(64);
-const STATIC = { '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'], '/logo.svg': ['logo.svg', 'image/svg+xml'] };
+const STATIC = {  '/validation-key.txt': ['validation-key.txt', 'text/plain; charset=utf-8'],'/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'], '/logo.svg': ['logo.svg', 'image/svg+xml'] };
 // process.cwd() is the project root on Vercel; __dirname can point into the bundled function directory.
 const ROOT = process.cwd();
 // Matches the policy in index.html. Inline scripts are required by the single-file frontend.
