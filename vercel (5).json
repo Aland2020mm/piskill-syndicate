@@ -1,0 +1,12 @@
+{
+  "functions": {
+    "server.js": {
+      "includeFiles": "validation-key.txt"
+    }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/server.js" },
+    { "source": "/validation-key.txt", "destination": "/server.js" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
