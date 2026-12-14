@@ -1,12 +1,14 @@
 {
-  "functions": {
-    "server.js": {
-      "includeFiles": "validation-key.txt"
-    }
-  },
-  "rewrites": [
-    { "source": "/api/(.*)", "destination": "/server.js" },
-    { "source": "/validation-key.txt", "destination": "/server.js" },
-    { "source": "/(.*)", "destination": "/index.html" }
+  "version": 2,
+  "builds": [
+    { "src": "server.js", "use": "@vercel/node", "config": { "includeFiles": ["index.html", "logo.svg"] } },
+    { "src": "index.html", "use": "@vercel/static" },
+    { "src": "logo.svg", "use": "@vercel/static" }
+  ],
+  "routes": [
+    { "src": "/api/(.*)", "dest": "server.js" },
+    { "src": "/validation-key.txt", "dest": "server.js" },
+    { "handle": "filesystem" },
+    { "src": "/(.*)", "dest": "/index.html" }
   ]
 }
