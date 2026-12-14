@@ -217,12 +217,29 @@ setInterval(() => { const n = Date.now(); hits.forEach((a, k) => { if (!a.some(t
 
 const app = express();
 app.disable('x-powered-by');
+app.disable('etag');
 app.set('trust proxy', TRUST_PROXY); // Render terminates TLS at one proxy; req.ip is then the real client address.
-app.use(cors({ origin: false })); // The API is same-origin only.
-// Registered before the rate limiter so the Pi Developer Portal check is never throttled.
-app.get('/validation-key.txt', (req, res) => {
-  res.status(200).set({ 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }).send(VALIDATION_KEY);
+
+// Pi Developer Portal domain validation. This is the FIRST handler on purpose: it runs before CORS, the security headers,
+// the rate limiter and the body parser, so nothing can block, throttle, redirect or alter it.
+// GET and HEAD both answer 200 with exactly the 41-byte key (no newline, no BOM); other methods get 405.
+const VALIDATION_BODY = Buffer.from(VALIDATION_KEY, 'utf8');
+app.all('/validation-key.txt', (req, res) => {
+  res.set({
+    'Content-Type': 'text/plain; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'Content-Length': String(VALIDATION_BODY.length),
+    'Access-Control-Allow-Origin': '*',
+    'X-Content-Type-Options': 'nosniff'
+  });
+  if (req.method === 'GET') return res.status(200).end(VALIDATION_BODY);
+  if (req.method === 'HEAD') return res.status(200).end();
+  res.removeHeader('Content-Length'); // a 405 carries no body, so it must not advertise the key's length
+  res.set('Allow', 'GET, HEAD');
+  return res.status(405).end();
 });
+
+app.use(cors({ origin: false })); // The API is same-origin only.
 app.use((req, res, next) => {
   res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': CSP });
   if (limited(req.ip || '?')) return res.status(429).json({ error: 'Rate limit' });
