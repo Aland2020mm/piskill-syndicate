@@ -2,20 +2,35 @@
 // PiSkill Syndicate API server. Serves the static app and persists state to a JSON file.
 require('dotenv').config();
 const express = require('express'), cors = require('cors'), axios = require('axios');
+const helmet = require('helmet'), rateLimit = require('express-rate-limit');
+const legal = require('./legal');
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 
 const PORT = +process.env.PORT || 3000;
 const PI_API_KEY = process.env.PI_API_KEY || '';
 const HMAC_SECRET = process.env.HMAC_SECRET || '';
-const DB = process.env.DATA_FILE ? path.resolve(process.env.DATA_FILE) : path.join(__dirname, 'data.json');
+// Vercel's filesystem is read-only except /tmp, so state there is best-effort and resets on cold starts.
+const DB = process.env.DATA_FILE ? path.resolve(process.env.DATA_FILE) : process.env.VERCEL ? '/tmp/data.json' : path.join(__dirname, 'data.json');
+const PROTOCOL_VERSION = 'PiSkill/1.0';
+const SESSION_TTL_MS = 12 * 3600 * 1000;
 const ENABLE_PAYOUTS = process.env.ENABLE_PAYOUTS === 'true';
 const PAYOUT_MAX_PI = +process.env.PAYOUT_MAX_PI || 10;
 const TRUST_PROXY = process.env.TRUST_PROXY === undefined ? 1 : +process.env.TRUST_PROXY;
 
 const Z = '0'.repeat(64);
-const STATIC = { '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'], '/logo.svg': ['logo.svg', 'image/svg+xml'] };
+const STATIC = { '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'], '/logo.svg': ['logo.svg', 'image/svg+xml'], '/favicon.ico': ['logo.svg', 'image/svg+xml'] };
 // Matches the policy in index.html. Inline scripts are required by the single-file frontend.
-const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' https://sdk.minepi.com https://minepi.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.minepi.com; frame-src https://*.minepi.com; object-src 'none'; base-uri 'none'; form-action 'none'";
+// minepi.com (apex) and *.minepi.com (sdk., api., sandbox.) are listed explicitly: a wildcard does not match the apex.
+const CSP_DIRECTIVES = {
+  defaultSrc: ["'self'"],
+  scriptSrc: ["'self'", "'unsafe-inline'", 'https://sdk.minepi.com', 'https://minepi.com'],
+  styleSrc: ["'self'", "'unsafe-inline'"],
+  imgSrc: ["'self'", 'data:', 'blob:'],
+  connectSrc: ["'self'", 'https://*.minepi.com', 'https://minepi.com'],
+  frameSrc: ['https://*.minepi.com', 'https://minepi.com'],
+  frameAncestors: ["'self'", 'https://*.minepi.com', 'https://minepi.com'],
+  objectSrc: ["'none'"], baseUri: ["'none'"], formAction: ["'none'"]
+};
 
 // Escrow invariant: a state advances only along these edges. Pi never moves on any other transition.
 const TR = { PI_LOCKED: ['PROOF_SUBMITTED', 'DISPUTE_OPEN'], PROOF_SUBMITTED: ['BUYER_REVIEW', 'VERIFIED_RELEASED', 'DISPUTE_OPEN'], BUYER_REVIEW: ['VERIFIED_RELEASED', 'DISPUTE_OPEN'], DISPUTE_OPEN: ['JURY_RESOLVED'] };
@@ -35,9 +50,11 @@ try {
 }
 // Write, fsync, then rename: a crash leaves either the old file or the new one, never a partial file.
 function persist() {
-  const t = DB + '.tmp', fd = fs.openSync(t, 'w');
-  try { fs.writeSync(fd, JSON.stringify(db)); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-  fs.renameSync(t, DB);
+  try {
+    const t = DB + '.tmp', fd = fs.openSync(t, 'w');
+    try { fs.writeSync(fd, JSON.stringify(db)); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    fs.renameSync(t, DB);
+  } catch (e) { console.error('persist failed (state kept in memory):', e.code || 'error'); }
 }
 
 // Replay protection: each nonce is accepted once. The window is bounded.
@@ -57,12 +74,26 @@ function receiptValid(parts, given) {
   return crypto.timingSafeEqual(Buffer.from(receipt(...parts), 'hex'), Buffer.from(given, 'hex'));
 }
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
-async function piApi(method, p, body) {
-  if (!PI_API_KEY) throw fail(503, 'PI_API_KEY is not configured');
+async function piApi(method, p, body, auth) {
+  if (!auth && !PI_API_KEY) throw fail(503, 'PI_API_KEY is not configured');
   try {
-    const r = await axios({ method, url: 'https://api.minepi.com/v2' + p, data: body, headers: { Authorization: 'Key ' + PI_API_KEY }, timeout: 10000 });
+    const r = await axios({ method, url: 'https://api.minepi.com/v2' + p, data: body, headers: { Authorization: auth || ('Key ' + PI_API_KEY) }, timeout: 10000 });
     return r.data;
-  } catch (e) { throw fail(502, 'Pi API ' + (e.response ? e.response.status : 'unreachable')); }
+  } catch (e) { throw fail(e.response && e.response.status === 401 ? 401 : 502, 'Pi API ' + (e.response ? e.response.status : 'unreachable')); }
+}
+// Stable stringify: sorted keys, so a certificate digest never depends on property order.
+function canon(o) { return Array.isArray(o) ? '[' + o.map(canon).join(',') + ']' : o && typeof o === 'object' ? '{' + Object.keys(o).sort().map(k => JSON.stringify(k) + ':' + canon(o[k])).join(',') + '}' : JSON.stringify(o); }
+const b64u = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+// Signed session token: base64url(payload).HMAC-SHA256. Issued only after Pi /v2/me confirms the access token.
+function mintSession(u) {
+  const p = b64u(JSON.stringify({ uid: u.uid, un: u.username, w: u.wallet || '', exp: Date.now() + SESSION_TTL_MS }));
+  return p + '.' + receipt('SESSION', p);
+}
+function readSession(tok) {
+  if (typeof tok !== 'string' || tok.length > 1200) return null;
+  const [p, g] = tok.split('.');
+  if (!p || !g || !receiptValid(['SESSION', p], g)) return null;
+  try { const o = JSON.parse(Buffer.from(p.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')); return o && o.exp > Date.now() ? o : null; } catch (e) { return null; }
 }
 const pid = s => typeof s === 'string' && /^[A-Za-z0-9_-]{4,100}$/.test(s);
 // Count a completed payment once. The total backs the payout solvency check.
@@ -101,9 +132,9 @@ function mergeEscrow(c) {
 const upsert = (list, item, cap) => { const i = list.findIndex(o => o.id === item.id); if (i < 0) list.unshift(item); else list[i] = item; return list.slice(0, cap); };
 
 // Ledger entry check: chain link, hash recomputation, then ECDSA P-256 over the hash (IEEE P1363 r||s, as Web Crypto emits it).
-function checkEntry(e) {
+function checkEntry(e, skipChain) {
   if (!e || !Number.isInteger(e.i) || ![e.prev, e.hash, e.sd].every(x => HEX64.test(x || '')) || !str(e.ev, 160) || !str(e.t, 40) || !NONCE.test(e.n || '') || typeof e.g !== 'string' || !e.k) throw fail(400, 'Malformed ledger entry');
-  const last = db.ledger[db.ledger.length - 1];
+  const last = skipChain ? null : db.ledger[db.ledger.length - 1];
   // An empty server ledger anchors on the first signed entry, because the browser's seed blocks are unsigned.
   if (last && (e.i !== last.i + 1 || e.prev !== last.hash)) throw fail(409, 'Chain link mismatch');
   // Times must not run backwards, otherwise an old block could be replayed into a newer position.
@@ -117,6 +148,9 @@ function appendEntries(list) {
   if (!Array.isArray(list) || !list.length || list.length > 100) throw fail(400, 'Provide 1-100 entries');
   const out = [];
   for (const e of list) {
+    // Idempotent re-sync: an entry already stored with the same hash returns its (deterministic) receipt again.
+    const ex = db.ledger.find(x => x.i === e.i);
+    if (ex && e && ex.hash === e.hash) { out.push(receipt('LEDGER', ex.i, ex.hash)); continue; }
     checkEntry(e); useNonce(e.n);
     db.ledger.push({ i: e.i, t: e.t, n: e.n, ev: e.ev, prev: e.prev, sd: e.sd, hash: e.hash, g: e.g, k: { x: e.k.x, y: e.k.y } });
     out.push(receipt('LEDGER', e.i, e.hash));
@@ -125,7 +159,7 @@ function appendEntries(list) {
 }
 
 const routes = {
-  'GET /api/health': async () => ({ ok: true, piKeyConfigured: !!PI_API_KEY, hmacConfigured: !!HMAC_SECRET, payoutsEnabled: ENABLE_PAYOUTS, ledgerEntries: db.ledger.length }),
+  'GET /api/health': async () => ({ ok: true, status: 'ok', timestamp: new Date().toISOString(), protocolVersion: PROTOCOL_VERSION, piApiConfigured: !!PI_API_KEY, piKeyConfigured: !!PI_API_KEY, hmacConfigured: !!HMAC_SECRET, payoutsEnabled: ENABLE_PAYOUTS, ledgerEntries: db.ledger.length }),
   'GET /api/state': async () => ({ bounties: db.bounties, escrows: db.escrows.map(e => ({ id: e.id, bid: e.bid, title: e.title, amt: e.amt, st: e.st, v: e.v, split: e.split, proof: e.proof, reason: e.reason, res: e.res, dl: e.dl })), credentials: db.credentials, ledger: db.ledger.slice(-200) }),
   'POST /api/state/push': async b => {
     (Array.isArray(b.bounties) ? b.bounties.slice(0, 60) : []).forEach(x => { const c = cleanBounty(x); if (c) db.bounties = upsert(db.bounties, c, 200); });
@@ -156,17 +190,70 @@ const routes = {
     db.idem[b.key] = out; const ks = Object.keys(db.idem); if (ks.length > 2000) delete db.idem[ks[0]];
     persist(); return out;
   },
-  'POST /api/receipts/verify': async b => ({ valid: Array.isArray(b.parts) && b.parts.length <= 8 && receiptValid(b.parts.map(String), b.receipt) }),
+  'POST /api/receipts/verify': async b => {
+    const one = (parts, rc) => Array.isArray(parts) && parts.length <= 8 && receiptValid(parts.map(String), rc);
+    // Batch form lets the browser check every ledger receipt in one request.
+    if (Array.isArray(b.items)) { if (b.items.length > 100) throw fail(400, 'At most 100 items'); const r = b.items.map(x => !!x && one(x.parts, x.receipt)); return { valid: r.every(Boolean), results: r }; }
+    return { valid: one(b.parts, b.receipt) };
+  },
+  'POST /api/auth/verify': async b => {
+    // The Pi access token is the user's credential, so /v2/me takes it as a Bearer token. The server key is used for payments.
+    if (typeof b.accessToken !== 'string' || b.accessToken.length < 8 || b.accessToken.length > 2000 || /[\s]/.test(b.accessToken)) throw fail(400, 'Bad access token');
+    if (!HMAC_SECRET) throw fail(503, 'HMAC_SECRET is not configured');
+    const me = await piApi('GET', '/me', undefined, 'Bearer ' + b.accessToken);
+    if (!me || !UID.test(String(me.uid || '')) || !/^[A-Za-z0-9_.-]{1,40}$/.test(String(me.username || ''))) throw fail(502, 'Unexpected Pi response');
+    const w = typeof me.wallet_address === 'string' && /^G[A-Z2-7]{55}$/.test(me.wallet_address) ? me.wallet_address : '';
+    const token = mintSession({ uid: me.uid, username: me.username, wallet: w });
+    return { ok: true, user: { uid: me.uid, username: me.username, wallet_address: w }, token, expiresIn: SESSION_TTL_MS, receipt: receipt('AUTH', me.uid, me.username) };
+  },
+  'POST /api/trust/verify': async b => {
+    // Server co-signing: validate, canonicalise, SHA-256, then HMAC-SHA256. The browser adds its ECDSA signature to the same digest.
+    if (!HMAC_SECRET) throw fail(503, 'HMAC_SECRET is not configured');
+    if (b.mode === 'verify') {
+      const c = b.cert; if (!c || typeof c !== 'object' || !str(c.type, 20) || !HEX64.test(c.digest || '') || !HEX64.test(c.hmac || '')) throw fail(400, 'Malformed certificate');
+      const d = sha(canon({ v: c.v, type: c.type, data: c.data, issuedAt: c.issuedAt, sessionVerified: !!c.sessionVerified }));
+      return { valid: d === c.digest && receiptValid(['CERT', c.type, c.digest], c.hmac), digestMatches: d === c.digest };
+    }
+    useNonce(b.nonce); // anti-replay: each certificate request carries a single-use nonce
+    let data;
+    if (b.kind === 'credential') {
+      const c = b.data;
+      if (!c || !str(c.skill, 40) || !HEX64.test(c.hash || '') || !str(c.id, 20) || !str(c.ts, 40) || Number.isNaN(Date.parse(c.ts)) || !Number.isInteger(c.score) || c.score < 0 || c.score > 3 || !str(c.user, 40)) throw fail(400, 'Invalid credential');
+      data = { id: c.id, skill: c.skill, score: c.score, ts: c.ts, hash: c.hash, user: c.user };
+    } else if (b.kind === 'proof') {
+      const c = b.data;
+      if (!c || !ID.test(c.escrowId || '') || !HEX64.test(c.proof || '') || (c.work !== '' && c.work !== undefined && !HEX64.test(c.work)) || !str(c.user, 40) || !str(c.title, 80)) throw fail(400, 'Invalid proof');
+      data = { escrowId: c.escrowId, proof: c.proof, work: c.work || '', title: c.title, user: c.user };
+    } else throw fail(400, 'Unknown certificate kind');
+    const sess = readSession(b.token), body = { v: 1, type: b.kind, data, issuedAt: new Date().toISOString(), sessionVerified: !!(sess && sess.un === data.user) };
+    persist();
+    const digest = sha(canon(body));
+    return Object.assign({ digest, hmac: receipt('CERT', b.kind, digest), alg: 'SHA-256 + HMAC-SHA256', issuer: 'piskill-syndicate' }, body);
+  },
+  // Stateless attestation: verifies hash and ECDSA signature of each entry and returns an HMAC receipt. No chain anchoring,
+  // so every browser (and every new session key) can obtain receipts without touching the shared server ledger.
+  'POST /api/ledger/attest': async b => {
+    const l = b.entries; if (!Array.isArray(l) || !l.length || l.length > 100) throw fail(400, 'Provide 1-100 entries');
+    return { ok: true, receipts: l.map(e => { checkEntry(e, true); return receipt('LEDGER', e.i, e.hash); }) };
+  },
   'POST /api/ledger/append': async b => appendEntries(b.entries || (b.entry ? [b.entry] : [])),
   'POST /api/ledger/sync': async b => appendEntries(b.entries),
   'POST /api/referral/hit': async b => { if (typeof b.code !== 'string' || !/^[a-f0-9]{8}$/.test(b.code)) throw fail(400, 'Bad code'); db.referrals[b.code] = (db.referrals[b.code] || 0) + 1; persist(); return { ok: true }; },
   'POST /api/payments/approve': async b => {
     if (!pid(b.paymentId)) throw fail(400, 'Bad paymentId');
+    // Idempotent: a payment that is already approved or completed is acknowledged without calling Pi again.
+    if (db.payments[b.paymentId]) return { ok: true, idempotent: true };
+    const dto = await piApi('GET', '/payments/' + b.paymentId);
+    const a = Number(dto && dto.amount);
+    if (!Number.isFinite(a) || a <= 0 || a > 1000) throw fail(409, 'Payment amount out of range');
+    if (dto.metadata && dto.metadata.app && dto.metadata.app !== 'piskill-syndicate') throw fail(409, 'Payment is not for this app');
     await piApi('POST', '/payments/' + b.paymentId + '/approve');
-    db.payments[b.paymentId] = db.payments[b.paymentId] || { st: 'approved' }; persist(); return { ok: true };
+    db.payments[b.paymentId] = { st: 'approved' }; persist(); return { ok: true };
   },
   'POST /api/payments/complete': async b => {
     if (!pid(b.paymentId) || !pid(b.txid)) throw fail(400, 'Bad payment fields');
+    const prev = db.payments[b.paymentId];
+    if (prev && prev.st === 'completed') return { ok: true, idempotent: true, receipt: receipt('PAYMENT', b.paymentId, prev.txid) };
     const dto = await piApi('POST', '/payments/' + b.paymentId + '/complete', { txid: b.txid });
     markCompleted(b.paymentId, b.txid, dto); persist();
     return { ok: true, receipt: receipt('PAYMENT', b.paymentId, b.txid) };
@@ -174,8 +261,9 @@ const routes = {
   'POST /api/payments/incomplete': async b => {
     const p = b.payment || {}; if (!pid(p.identifier)) throw fail(400, 'Bad payment');
     const tx = p.transaction && p.transaction.txid;
-    // A txid means the chain step finished and only completion is missing; without one the payment stays unapproved.
-    if (tx && pid(tx)) { const dto = await piApi('POST', '/payments/' + p.identifier + '/complete', { txid: tx }); markCompleted(p.identifier, tx, dto); persist(); }
+    // A txid means the chain step finished and only completion is missing. Without one the payment is cancelled so the user is not blocked.
+    if (tx && pid(tx)) { const prev = db.payments[p.identifier]; if (!prev || prev.st !== 'completed') { const dto = await piApi('POST', '/payments/' + p.identifier + '/complete', { txid: tx }); markCompleted(p.identifier, tx, dto); persist(); } }
+    else { try { await piApi('POST', '/payments/' + p.identifier + '/cancel'); } catch (e) { /* already final */ } }
     return { ok: true };
   },
   'POST /api/payments/payout': async b => {
@@ -197,11 +285,6 @@ const routes = {
   }
 };
 
-// Sliding-window limiter: 120 requests per minute per client address.
-const hits = new Map();
-function limited(ip) { const n = Date.now(), a = (hits.get(ip) || []).filter(t => n - t < 60000); a.push(n); hits.set(ip, a); return a.length > 120; }
-setInterval(() => { const n = Date.now(); hits.forEach((a, k) => { if (!a.some(t => n - t < 60000)) hits.delete(k); }); }, 60000).unref();
-
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', TRUST_PROXY); // Render terminates TLS at one proxy; req.ip is then the real client address.
@@ -218,23 +301,48 @@ app.all('/validation-key.txt', (req, res) => {
 });
 // --- end of addition ---
 app.use(cors({ origin: false })); // The API is same-origin only.
-app.use((req, res, next) => {
-  res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': CSP });
-  if (limited(req.ip || '?')) return res.status(429).json({ error: 'Rate limit' });
-  next();
-});
-app.use(express.json({ limit: '256kb' }));
-Object.keys(STATIC).forEach(u => app.get(u, (req, res) => {
-  try { res.type(STATIC[u][1]).send(fs.readFileSync(path.join(__dirname, STATIC[u][0]))); } catch (e) { res.status(404).send('Not found'); }
+app.use(helmet({
+  contentSecurityPolicy: { useDefaults: false, directives: CSP_DIRECTIVES },
+  frameguard: false, // frame-ancestors above allows Pi's sandbox frame and nothing else
+  crossOriginEmbedderPolicy: false,
+  referrerPolicy: { policy: 'no-referrer' },
+  hsts: { maxAge: 15552000, includeSubDomains: true }
 }));
+const limiter = rateLimit({ windowMs: 60000, limit: 120, standardHeaders: true, legacyHeaders: false, handler: (req, res) => res.status(429).json({ error: 'Rate limit' }) });
+const strict = rateLimit({ windowMs: 60000, limit: 30, standardHeaders: true, legacyHeaders: false, handler: (req, res) => res.status(429).json({ error: 'Rate limit' }) });
+app.use(limiter);
+app.use('/api/auth', strict); app.use('/api/trust', strict); app.use('/api/payments', strict);
+app.use(express.json({ limit: '256kb' }));
+// XSS hygiene: angle brackets and control characters never enter stored text (the browser applies the same rule before hashing).
+const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+function scrub(v, d) {
+  if (d > 8) return undefined;
+  if (typeof v === 'string') return v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f<>]/g, ' ');
+  if (Array.isArray(v)) return v.slice(0, 500).map(x => scrub(x, d + 1));
+  if (v && typeof v === 'object') { const o = {}; Object.keys(v).forEach(k => { if (!BAD_KEYS.has(k)) o[k] = scrub(v[k], d + 1); }); return o; }
+  return v;
+}
+app.use((req, res, next) => { if (req.body && typeof req.body === 'object') req.body = scrub(req.body, 0) || {}; next(); });
+Object.keys(STATIC).forEach(u => app.get(u, (req, res) => {
+  try { res.set('Cache-Control', 'no-cache').type(STATIC[u][1]).send(fs.readFileSync(path.join(__dirname, STATIC[u][0]))); } catch (e) { res.status(404).send('Not found'); }
+}));
+// Direct legal pages for Pi Developer Portal review. The in-app footer modals remain.
+['privacy', 'terms', 'trademark'].forEach(k => app.get('/' + k, (req, res) => res.set('Cache-Control', 'public, max-age=300').type('text/html; charset=utf-8').send(legal.page(k))));
 Object.keys(routes).forEach(k => {
   const [m, p] = k.split(' ');
   app[m.toLowerCase()](p, async (req, res) => {
-    try { res.json(await routes[k](req.body || {})); } catch (e) { res.status(e.code || 400).json({ error: e.message }); }
+    res.set('Cache-Control', 'no-store');
+    try { res.json(await routes[k](req.body || {})); }
+    catch (e) {
+      // Only errors raised through fail() carry a public message. Anything else is reported generically, never with a stack or secret.
+      const st = Number.isInteger(e && e.code) && e.code >= 400 && e.code < 600 ? e.code : 400;
+      res.status(st).json({ error: Number.isInteger(e && e.code) ? e.message : 'Bad request' });
+    }
   });
 });
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
-app.use((err, req, res, next) => res.status(400).json({ error: 'Bad request' }));
+app.use((req, res) => res.status(404).type('text/plain').send('Not found'));
+app.use((err, req, res, next) => res.status(err && err.type === 'entity.too.large' ? 413 : 400).json({ error: err && err.type === 'entity.too.large' ? 'Payload too large' : 'Bad request' }));
 
 if (require.main === module) {
   if (!PI_API_KEY) console.warn('PI_API_KEY is not set: Pi payment routes return 503.');
