@@ -208,8 +208,8 @@ app.set('trust proxy', TRUST_PROXY); // Render terminates TLS at one proxy; req.
 
 // --- Added for Pi Developer Portal domain verification (nothing else in this file was changed) ---
 // First handler on purpose: runs before CORS, the security headers and the rate limiter.
-// GET and HEAD answer 200 with exactly the 41-byte key (no newline, no BOM).
-const VALIDATION_BODY = Buffer.from('1a4e73a2d81b1902dd56ebd3306da0f7ea66e9751', 'utf8');
+// GET and HEAD answer 200 with exactly the key (no newline, no BOM).
+const VALIDATION_BODY = Buffer.from('1a4e73a2d81b1902dd56ebd3306da0f7ea66e975191d8765607279664c1db79694f671cbea09d102b9ae60c686af5b61c5b8a65eb0fe57704d00608847d51c9d', 'utf8');
 app.all('/validation-key.txt', (req, res) => {
   res.set({ 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': String(VALIDATION_BODY.length), 'Access-Control-Allow-Origin': '*' });
   if (req.method === 'GET') return res.status(200).end(VALIDATION_BODY);
@@ -242,3 +242,8 @@ if (require.main === module) {
   app.listen(PORT, () => console.log('PiSkill Syndicate listening on :' + PORT));
 }
 module.exports = { app, routes };
+
+// --- Added for Vercel: its Node runtime needs the module to export a request handler (the Express app itself).
+// The app is still available as .app and .routes, so anything that does require('./server').app keeps working.
+module.exports = Object.assign(app, { app, routes });
+// --- end of addition ---
