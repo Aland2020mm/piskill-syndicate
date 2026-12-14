@@ -734,7 +734,8 @@ $$('[data-act=cat]').forEach(function(b){b.insertBefore(ico(b.dataset.c),b.first
 try{fetch('/api/health').then(function(r){return r.ok?r.json():null}).then(function(j){SRV=!!(j&&j.ok&&j.piKeyConfigured);SRVUP=!!(j&&j.ok);if(SRVUP)syncAll();pushState()}).catch(function(){})}catch(e){}
 new MutationObserver(function(){var o=!$('#modal').hidden;document.body.style.overflow=o?'hidden':'';if(o){$('#mx').scrollTop=0;var x=$('.mh .x');if(x)x.focus()}}).observe($('#modal'),{attributes:true,attributeFilter:['hidden']});
 $('#nr').addEventListener('input',fprev);$('#npm').addEventListener('change',fprev);fprev();
-window.addEventListener('hashchange',function(){readHash().catch(function(){})});readHash().catch(function(){});
+function qp(){try{var q=new URLSearchParams(location.search),t=q.get('tab'),m={skills:'skill',skill:'skill',escrow:'escrow',trust:'trust'};if(t&&m[t.toLowerCase()])tab(m[t.toLowerCase()]);if(q.get('clean')==='1'){var tr=$('#tour');if(tr)tr.hidden=true;var pb=$('#pib');if(pb)pb.hidden=true;try{sessionStorage.setItem('psy_pib','1')}catch(e){}}}catch(e){}}
+window.addEventListener('hashchange',function(){readHash().catch(function(){})});readHash().catch(function(){}).then(qp);qp();
 audit(true).then(function(){if(loadBad)toast('Saved data failed validation and was reset')});
 setInterval(tick,1000);teleInit();
 }
